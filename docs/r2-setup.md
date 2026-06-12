@@ -222,6 +222,10 @@ Verified on 2026-06-12 after the failed first full upload attempt:
   `objects/sha256/a8/7c/a87cff43d8d770ba8af7ee55f5012706788630b20ae3d5ba746398e43f4c6faf/光学 补充作业（1）：杨氏干涉.pdf`
 - Root cause: `rclone copyto` failed to resolve at least one valid Windows Unicode local source path, while Python could read the file and `rclone rcat` could upload the bytes.
 - Recovery choice: keep the partial R2 objects, resume with streamed upload, and skip already uploaded objects only when their R2 size matches the manifest plan.
+- Recovery completed:
+  - Objects: 10,064
+  - Size: 19,740,368,879 B / 18.385 GiB
+  - Post-upload read-only sample verification passed with 12 manifest records and 0 issues.
 
 Resume command:
 
@@ -237,6 +241,8 @@ python tools\upload_objects.py `
   --skip-existing `
   --rclone 'E:\Workplace\SW-Tools\rclone-v1.74.3-windows-amd64\rclone.exe'
 ```
+
+For read-only verification downloads on Windows paths, use `tools\fetch_objects.py --transfer-mode cat`. Plain `rclone copyto` can rewrite some Unicode punctuation in local filenames.
 
 ## Local Manifest Verification Result
 

@@ -126,6 +126,49 @@ class FetchObjectsTests(unittest.TestCase):
             ],
         )
 
+    def test_execute_fetch_plan_can_stream_with_cat(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            download_root = root / "downloads"
+            content = b"stream download"
+            digest = hashlib.sha256(content).hexdigest()
+            manifest = root / "files.jsonl"
+            record = {
+                "path": "资料/光学 补充作业（1）：杨氏干涉.pdf",
+                "object_key": f"objects/sha256/{digest[:2]}/{digest[2:4]}/{digest}/光学 补充作业（1）：杨氏干涉.pdf",
+                "size": len(content),
+                "sha256": digest,
+            }
+            manifest.write_text(json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
+            plan = build_fetch_plan(
+                manifest,
+                download_root,
+                "ebookneo-r2-readonly",
+                "tyut-ebooks-collection-neo",
+                execute=True,
+            )
+            commands: list[list[str]] = []
+
+            def runner(command: list[str], stdout) -> None:
+                commands.append(command)
+                stdout.write(content)
+
+            result = execute_fetch_plan(plan, runner, rclone_exe="rclone", transfer_mode="cat")
+
+        self.assertEqual(result.downloaded, 1)
+        self.assertEqual(result.zero_byte_files, 0)
+        self.assertEqual(result.verified, 1)
+        self.assertEqual(
+            commands,
+            [
+                [
+                    "rclone",
+                    "cat",
+                    f"ebookneo-r2-readonly:tyut-ebooks-collection-neo/objects/sha256/{digest[:2]}/{digest[2:4]}/{digest}/光学 补充作业（1）：杨氏干涉.pdf",
+                ]
+            ],
+        )
+
     def test_execute_fetch_plan_creates_zero_byte_files_without_remote_copy(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

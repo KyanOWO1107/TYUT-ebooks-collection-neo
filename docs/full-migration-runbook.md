@@ -1,12 +1,12 @@
 # Full Migration Readiness Runbook
 
-This document records the gate and recovery path for the first full current-snapshot migration from `TYUT-ebooks-collection-private` to the private R2 bucket.
+This document records the gate, recovery path, and verification evidence for the first full current-snapshot migration from `TYUT-ebooks-collection-private` to the private R2 bucket.
 
-The repository owner approved the first full upload. The first attempt failed partway through and left a partial R2 object set, so later execution should follow the resume command below instead of assuming an empty bucket.
+The repository owner approved the first full upload. The first attempt failed partway through and left a partial R2 object set; recovery completed with streamed upload and skip-existing checks.
 
 ## Current Decision
 
-Status: recovering from a partial full current-snapshot upload. The chosen recovery path is to resume without deleting R2 objects, stream source bytes through `rclone rcat`, and skip already uploaded remote objects only when their recorded size matches the manifest plan.
+Status: full current-snapshot object upload completed. `tmp/manifest-resources-full.jsonl` is still ignored and has not yet been promoted into `manifests/files.jsonl`.
 
 The migration scope is the old repository's current resource snapshot only. Do not enumerate old Git history, deleted files, replaced files, or old LFS objects that no longer appear in the current snapshot.
 
@@ -23,6 +23,9 @@ Verified on 2026-06-12:
   - Objects: 567
   - Size: 4,004,177,173 B / 3.729 GiB
   - `load_remote_inventory` parsed the same 567 objects and total byte count using `rclone lsf -R --files-only --format ps`.
+- R2 final state after recovery:
+  - Objects: 10,064
+  - Size: 19,740,368,879 B / 18.385 GiB
 - R2 read-only remote `ebookneo-r2-readonly` has already been verified for list, stat, download, and write denial.
 - Directory pilot upload passed:
   - 7 uploaded objects
@@ -39,6 +42,13 @@ Verified on 2026-06-12:
   - 7 verified files
   - 17,091 B
   - 0 issues
+- Post-upload sample verification passed:
+  - Manifest: `tmp/verify-upload-sample.jsonl`
+  - 12 records
+  - 11 downloaded objects
+  - 1 zero-byte local file
+  - 25,029,030 B / 23.870 MiB verified
+  - `tools\verify_manifest.py` reported `Status: OK` and `Issues: 0`
 - Old repository status remained its prior state:
   `main...origin/main [ahead 34, behind 33]`
 
@@ -86,9 +96,9 @@ Expected baseline:
 - Unique uploads: 10,064
 - Unique upload bytes: 19,740,368,879 B / 18.385 GiB
 
-## Resume Upload Command
+## Completed Recovery Upload Command
 
-Use this command after preflight passes. It avoids the Windows Unicode local-path failure seen with `rclone copyto` by streaming source bytes with `rclone rcat`. It also skips existing R2 objects only after loading a remote inventory and confirming the object size matches the manifest plan.
+This command completed the recovery upload. It avoids the Windows Unicode local-path failure seen with `rclone copyto` by streaming source bytes with `rclone rcat`. It also skips existing R2 objects only after loading a remote inventory and confirming the object size matches the manifest plan.
 
 ```powershell
 python tools\upload_objects.py `
@@ -118,7 +128,7 @@ Python could read the file and `rclone rcat` could upload the same bytes success
 
 ## Post-upload Verification
 
-After full upload:
+After full upload, verify R2 totals and run a bounded read-only fetch sample:
 
 ```powershell
 & 'E:\Workplace\SW-Tools\rclone-v1.74.3-windows-amd64\rclone.exe' lsf 'ebookneo-r2:tyut-ebooks-collection-neo/objects/sha256'
@@ -127,7 +137,8 @@ python tools\fetch_objects.py `
   --download-root downloads\verify-full-sample `
   --remote ebookneo-r2-readonly `
   --bucket tyut-ebooks-collection-neo `
-  --sample 10
+  --sample 10 `
+  --transfer-mode cat
 ```
 
 Do not run a full fetch by default. Start with a bounded sample or selected directory, then expand verification only if storage, time, and network budget are acceptable.

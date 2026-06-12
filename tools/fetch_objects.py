@@ -107,6 +107,10 @@ def run_command(command: list[str]) -> None:
     subprocess.run(command, check=True)
 
 
+def run_command_to_stdout(command: list[str], stdout) -> None:
+    subprocess.run(command, stdout=stdout, check=True)
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -130,13 +134,20 @@ def execute_fetch_plan(
     plan: FetchPlan,
     runner,
     rclone_exe: str,
+    transfer_mode: str = "copyto",
 ) -> FetchResult:
+    if transfer_mode not in {"copyto", "cat"}:
+        raise ValueError(f"Unsupported transfer mode: {transfer_mode}")
     downloaded = 0
     verified = 0
     for item in plan.items:
         destination = Path(item.destination_path)
         destination.parent.mkdir(parents=True, exist_ok=True)
-        runner([rclone_exe, "copyto", item.remote_path, str(destination)])
+        if transfer_mode == "copyto":
+            runner([rclone_exe, "copyto", item.remote_path, str(destination)])
+        else:
+            with destination.open("wb") as handle:
+                runner([rclone_exe, "cat", item.remote_path], handle)
         downloaded += 1
         verify_download(destination, item.size, item.sha256, item.manifest_path)
         verified += 1
@@ -181,6 +192,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--sample", type=int, default=5, help="Number of planned downloads to print.")
     parser.add_argument("--execute", action="store_true", help="Actually download objects.")
     parser.add_argument(
+        "--transfer-mode",
+        choices=("copyto", "cat"),
+        default="copyto",
+        help="Use copyto for normal path downloads or cat to stream remote bytes through stdout.",
+    )
+    parser.add_argument(
         "--rclone",
         default="rclone",
         help="Path to rclone executable. Use an absolute path if rclone is not in PATH.",
@@ -199,7 +216,8 @@ def main() -> int:
     )
     print_plan(plan, args.sample)
     if args.execute:
-        result = execute_fetch_plan(plan, run_command, args.rclone)
+        runner = run_command if args.transfer_mode == "copyto" else run_command_to_stdout
+        result = execute_fetch_plan(plan, runner, args.rclone, transfer_mode=args.transfer_mode)
         print(f"Downloaded objects: {result.downloaded}")
         print(f"0-byte local files: {result.zero_byte_files}")
         print(f"Verified files: {result.verified}")

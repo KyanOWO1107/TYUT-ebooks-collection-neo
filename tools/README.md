@@ -135,6 +135,8 @@ python tools\upload_objects.py `
 
 `fetch_objects.py` 读取 manifest，从 R2 下载对象到本地 `downloads/`。默认只展示下载计划，执行下载必须显式传入 `--execute`。
 
+在 Windows 上遇到中文或特殊标点文件名时，建议使用 `--transfer-mode cat`。该模式由 Python 创建本地文件，再通过 `rclone cat` 读取远端字节，避免 `rclone copyto` 改写本地文件名。
+
 示例 dry-run：
 
 ```powershell
@@ -156,6 +158,7 @@ python tools\fetch_objects.py `
   --bucket tyut-ebooks-collection-neo `
   --sample 2 `
   --execute `
+  --transfer-mode cat `
   --rclone 'E:\Workplace\SW-Tools\rclone-v1.74.3-windows-amd64\rclone.exe'
 ```
 

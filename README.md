@@ -60,5 +60,6 @@
 - R2 写入、只读权限和小目录上传试点。
 - 只读下载工具和本地 manifest 校验工具。
 - 全量迁移前 runbook：`docs/full-migration-runbook.md`。
+- 当前快照资料对象已上传到 R2，并记录迁移报告：`docs/migration-report-2026-06-12.md`。
 
-全量上传已经由仓库 owner 批准并启动过一次，但首次执行在部分上传后失败。目前 R2 中保留部分对象，恢复路径是使用 `--transfer-mode rcat --skip-existing` 继续上传，不清空 bucket，也不修改旧仓库资料文件。
+当前 R2 基线为 10,064 个对象，19,740,368,879 B / 18.385 GiB。`tmp/manifest-resources-full.jsonl` 仍未提交为 `manifests/files.jsonl`；需要 owner 确认后再把这次快照提升为 Git 中的索引基线。
