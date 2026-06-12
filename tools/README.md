@@ -108,3 +108,44 @@ python tools\upload_objects.py `
 - All 7 downloaded copies matched manifest SHA256 values.
 - Pilot objects were deleted after verification.
 - R2 bucket listing returned empty after cleanup.
+
+## fetch_objects.py
+
+`fetch_objects.py` 读取 manifest，从 R2 下载对象到本地 `downloads/`。默认只展示下载计划，执行下载必须显式传入 `--execute`。
+
+示例 dry-run：
+
+```powershell
+python tools\fetch_objects.py `
+  --manifest tmp\pilot-directory-upload.jsonl `
+  --download-root downloads\pilot-directory `
+  --remote ebookneo-r2-readonly `
+  --bucket tyut-ebooks-collection-neo `
+  --sample 2
+```
+
+执行下载：
+
+```powershell
+python tools\fetch_objects.py `
+  --manifest tmp\pilot-directory-upload.jsonl `
+  --download-root downloads\pilot-directory `
+  --remote ebookneo-r2-readonly `
+  --bucket tyut-ebooks-collection-neo `
+  --sample 2 `
+  --execute `
+  --rclone 'E:\Workplace\SW-Tools\rclone-v1.74.3-windows-amd64\rclone.exe'
+```
+
+2026-06-12 的只读下载 pilot 结果：
+
+- Manifest records: 7
+- Downloads: 7
+- 0-byte local files: 0
+- Download bytes: 17,091 B
+- Downloaded objects: 7
+- Verified files: 7
+- Local downloaded files: 7
+- Local downloaded bytes: 17,091 B
+- The temporary R2 pilot objects were deleted after verification.
+- Final R2 bucket listing returned empty output.

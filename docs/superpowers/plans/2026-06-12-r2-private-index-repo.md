@@ -163,9 +163,29 @@ Directory pilot totals:
 - Cleanup: 7 pilot objects deleted
 - Final R2 bucket listing returned empty output
 
-- [ ] **Step 4: Implement read-only fetch**
+- [x] **Step 4: Implement read-only fetch**
 
 Download pilot objects with read-only credentials into `downloads/` and verify sha256.
+
+Implemented `tools/fetch_objects.py` and verified on 2026-06-12 with `ebookneo-r2-readonly`.
+
+```text
+python tools\fetch_objects.py --manifest tmp\pilot-directory-upload.jsonl --download-root downloads\pilot-directory --remote ebookneo-r2-readonly --bucket tyut-ebooks-collection-neo --sample 2 --execute --rclone E:\Workplace\SW-Tools\rclone-v1.74.3-windows-amd64\rclone.exe
+Downloaded objects: 7
+0-byte local files: 0
+Verified files: 7
+```
+
+Fetch pilot totals:
+
+- Manifest records: 7
+- Downloads: 7
+- Download bytes: 17,091 B
+- Verified files: 7
+- Local downloaded files: 7
+- Local downloaded bytes: 17,091 B
+- Cleanup: 7 temporary R2 pilot objects deleted
+- Final R2 bucket listing returned empty output
 
 - [ ] **Step 5: Decide full migration readiness**
 

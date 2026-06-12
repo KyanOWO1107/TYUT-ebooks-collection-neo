@@ -157,3 +157,53 @@ Observed:
 - Final bucket listing returned empty output.
 
 No full migration upload has been started.
+
+## Read-only Fetch Pilot Result
+
+Verified on 2026-06-12 using `tools/fetch_objects.py` and the read-only remote `ebookneo-r2-readonly`.
+
+Pilot manifest:
+
+```text
+tmp/pilot-directory-upload.jsonl
+```
+
+Dry-run command:
+
+```powershell
+python tools\fetch_objects.py `
+  --manifest tmp\pilot-directory-upload.jsonl `
+  --download-root downloads\pilot-directory `
+  --remote ebookneo-r2-readonly `
+  --bucket tyut-ebooks-collection-neo `
+  --sample 2
+```
+
+Execute command:
+
+```powershell
+python tools\fetch_objects.py `
+  --manifest tmp\pilot-directory-upload.jsonl `
+  --download-root downloads\pilot-directory `
+  --remote ebookneo-r2-readonly `
+  --bucket tyut-ebooks-collection-neo `
+  --sample 2 `
+  --execute `
+  --rclone 'E:\Workplace\SW-Tools\rclone-v1.74.3-windows-amd64\rclone.exe'
+```
+
+Observed:
+
+- Mode: `EXECUTE`
+- Manifest records: 7
+- Downloads: 7
+- 0-byte local files: 0
+- Download bytes: 17,091 B
+- Downloaded objects: 7
+- Verified files: 7
+- Local downloaded files under `downloads/pilot-directory`: 7
+- Local downloaded bytes: 17,091 B
+- The temporary R2 pilot objects were deleted after verification.
+- Final bucket listing returned empty output.
+
+No full migration upload has been started.
