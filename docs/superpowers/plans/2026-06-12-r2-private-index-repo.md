@@ -1,0 +1,101 @@
+# R2 Private Index Repository Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Build a clean Git index repository for TYUT resources where Git stores metadata and Cloudflare R2 stores private file objects.
+
+**Architecture:** The repository starts with documentation, ignore rules, and manifest conventions only. Later tasks will add tested tools for scanning the old LFS repository, uploading objects to R2, downloading with read-only credentials, and verifying sha256 hashes.
+
+**Tech Stack:** Git, Markdown, JSON Lines manifests, Cloudflare R2, S3-compatible tooling, rclone or Python scripts in later phases.
+
+---
+
+### Task 1: Repository Skeleton
+
+**Files:**
+
+- Create: `README.md`
+- Create: `.gitignore`
+- Create: `docs/architecture.md`
+- Create: `docs/r2-explained.md`
+- Create: `docs/migration-plan.md`
+- Create: `docs/contributor-guide.md`
+- Create: `manifests/README.md`
+- Create: `tools/README.md`
+
+- [x] **Step 1: Write ignore rules that block resource binaries**
+
+The `.gitignore` file blocks secrets, local caches, staging directories, and resource binaries such as PDF, ZIP, PPT, DOC, images, audio, video, and executables.
+
+- [x] **Step 2: Document the repository purpose**
+
+The `README.md` file states that Git stores metadata only, R2 stores file bodies, and the current phase does not migrate real resources.
+
+- [x] **Step 3: Document the architecture**
+
+The architecture document defines Git/R2 responsibilities, manifest fields, object key strategy, and private access boundaries.
+
+- [x] **Step 4: Document R2 versus OSS/COS**
+
+The R2 explanation document describes why R2 is simpler for this stage and why OSS/COS cost models are harder to reason about.
+
+- [x] **Step 5: Document the migration phases**
+
+The migration plan records freeze, dry-run manifest, R2 pilot, full migration, rollout, and old repository handling phases.
+
+### Task 2: Future Scan Tool
+
+**Files:**
+
+- Create later: `tools/scan_manifest.py`
+- Create later: `tests/test_scan_manifest.py`
+
+- [ ] **Step 1: Write tests for LFS pointer detection**
+
+Create fixtures with a normal text file, a hydrated binary-like sample, and a Git LFS pointer file containing `version`, `oid sha256`, and `size` lines.
+
+- [ ] **Step 2: Implement pointer parsing**
+
+Implement a parser that returns `oid` and declared size only when all required Git LFS pointer fields are valid.
+
+- [ ] **Step 3: Resolve pointer objects from `.git/lfs/objects`**
+
+Map a sha256 oid to `.git/lfs/objects/<first2>/<next2>/<oid>` and fail loudly when the object is missing.
+
+- [ ] **Step 4: Emit JSONL manifest records**
+
+For each source path, calculate or resolve real sha256, size, object key, storage, visibility, and updated date.
+
+- [ ] **Step 5: Verify dry-run totals**
+
+Run the scanner on the old repository in read-only mode and compare totals with the known planning baseline.
+
+### Task 3: Future R2 Pilot
+
+**Files:**
+
+- Create later: `docs/r2-setup.md`
+- Create later: `tools/upload_objects.py`
+- Create later: `tools/fetch_objects.py`
+- Create later: `tools/verify_manifest.py`
+
+- [ ] **Step 1: Document private Bucket setup**
+
+Write exact Cloudflare dashboard steps for private Bucket creation and read/write token separation.
+
+- [ ] **Step 2: Implement upload dry-run**
+
+The upload tool must show planned R2 keys without writing unless an explicit `--execute` flag is present.
+
+- [ ] **Step 3: Implement one-directory pilot upload**
+
+Upload a small selected directory, check each object with `HeadObject`, then write a pilot report.
+
+- [ ] **Step 4: Implement read-only fetch**
+
+Download pilot objects with read-only credentials into `downloads/` and verify sha256.
+
+- [ ] **Step 5: Decide full migration readiness**
+
+Proceed only when pilot upload, fetch, and verification all pass.
+

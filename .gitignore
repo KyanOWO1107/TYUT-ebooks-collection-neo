@@ -1,0 +1,50 @@
+# Local secrets and environment
+.env
+.env.*
+*.key
+*.pem
+*.token
+rclone.conf
+.rclone.conf
+
+# Local resource caches and staging areas
+/cache/
+/downloads/
+/staging/
+/tmp/
+/data/
+/objects/
+
+# Do not commit resource binaries to this index repository
+*.pdf
+*.zip
+*.rar
+*.7z
+*.ppt
+*.pptx
+*.doc
+*.docx
+*.xls
+*.xlsx
+*.jpg
+*.jpeg
+*.JPG
+*.png
+*.PNG
+*.gif
+*.mp3
+*.m4a
+*.wav
+*.mp4
+*.mov
+*.avi
+*.exe
+*.msi
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
