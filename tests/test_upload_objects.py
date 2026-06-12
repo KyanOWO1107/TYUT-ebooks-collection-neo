@@ -266,6 +266,41 @@ class UploadObjectsTests(unittest.TestCase):
             ],
         )
 
+    def test_execute_upload_plan_can_upload_with_multiple_jobs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            records = []
+            for name, content in (("a.txt", b"alpha"), ("b.txt", b"beta")):
+                source = Path(tmp) / name
+                source.write_bytes(content)
+                digest = hashlib.sha256(content).hexdigest()
+                records.append(
+                    {
+                        "path": name,
+                        "object_key": f"objects/sha256/{digest[:2]}/{digest[2:4]}/{digest}/{name}",
+                        "size": len(content),
+                        "sha256": digest,
+                    }
+                )
+            manifest = Path(tmp) / "files.jsonl"
+            manifest.write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
+            plan = build_upload_plan(
+                manifest,
+                Path(tmp),
+                "ebookneo-r2",
+                "tyut-ebooks-collection-neo",
+                execute=True,
+            )
+            commands: list[list[str]] = []
+
+            def runner(command: list[str]) -> None:
+                commands.append(command)
+
+            uploaded = execute_upload_plan(plan, runner, rclone_exe="rclone", jobs=2)
+
+        self.assertEqual(uploaded, 2)
+        self.assertEqual(len(commands), 2)
+        self.assertEqual({command[2] for command in commands}, {str(Path(tmp) / "a.txt"), str(Path(tmp) / "b.txt")})
+
     def test_execute_upload_plan_skips_existing_file_from_remote_inventory(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "source.txt"

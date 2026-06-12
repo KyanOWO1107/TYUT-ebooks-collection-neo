@@ -4,6 +4,7 @@ import argparse
 import json
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -183,12 +184,16 @@ def execute_upload_plan(
     skip_existing: bool = False,
     stat_runner=None,
     remote_inventory: dict[str, int] | None = None,
+    jobs: int = 1,
 ) -> int:
-    uploaded = 0
     if transfer_mode not in {"copyto", "rcat"}:
         raise ValueError(f"Unsupported transfer mode: {transfer_mode}")
+    if jobs < 1:
+        raise ValueError(f"jobs must be at least 1, got {jobs}")
     if stat_runner is None:
         stat_runner = run_json_command
+
+    upload_items: list[UploadItem] = []
     for item in plan.items:
         source_path = Path(item.source_path)
         if not source_path.is_file():
@@ -205,13 +210,23 @@ def execute_upload_plan(
                         f"Remote size mismatch for {item.remote_path}: expected {item.size}, got {remote_size}"
                     )
                 continue
+        upload_items.append(item)
+
+    def upload_item(item: UploadItem) -> None:
+        source_path = Path(item.source_path)
         if transfer_mode == "copyto":
             runner([rclone_exe, "copyto", str(source_path), item.remote_path])
         else:
             with source_path.open("rb") as handle:
                 runner([rclone_exe, "rcat", item.remote_path], handle)
-        uploaded += 1
-    return uploaded
+
+    if jobs == 1:
+        for item in upload_items:
+            upload_item(item)
+    else:
+        with ThreadPoolExecutor(max_workers=jobs) as executor:
+            list(executor.map(upload_item, upload_items))
+    return len(upload_items)
 
 
 def format_bytes(size: int) -> str:
@@ -246,6 +261,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--bucket", default="tyut-ebooks-collection-neo", help="R2 bucket name.")
     parser.add_argument("--sample", type=int, default=5, help="Number of planned uploads to print.")
     parser.add_argument("--execute", action="store_true", help="Actually upload objects.")
+    parser.add_argument(
+        "--jobs",
+        type=int,
+        default=1,
+        help="Number of uploads to run concurrently. Default keeps the original serial behavior.",
+    )
     parser.add_argument(
         "--skip-existing",
         action="store_true",
@@ -288,6 +309,7 @@ def main() -> int:
             transfer_mode=args.transfer_mode,
             skip_existing=args.skip_existing,
             remote_inventory=remote_inventory,
+            jobs=args.jobs,
         )
         print(f"Uploaded objects: {uploaded}")
     return 0

@@ -14,7 +14,7 @@ The migration scope is the old repository's current resource snapshot only. Do n
 
 Verified on 2026-06-12:
 
-- Unit tests: `python -m unittest discover -s tests -v` passed with 34 tests after recovery tooling changes.
+- Unit tests: `python -m unittest discover -s tests -v` passed with 35 tests after recovery tooling changes.
 - Full upload dry-run:
   - Manifest records: 10,937
   - Unique uploads: 10,064
@@ -98,10 +98,13 @@ python tools\upload_objects.py `
   --bucket tyut-ebooks-collection-neo `
   --sample 10 `
   --execute `
+  --jobs 4 `
   --transfer-mode rcat `
   --skip-existing `
   --rclone 'E:\Workplace\SW-Tools\rclone-v1.74.3-windows-amd64\rclone.exe'
 ```
+
+Use `--jobs 1` or omit `--jobs` for the original serial behavior. Use a small value such as `--jobs 4` for recovery if the serial process is too slow on many small files.
 
 The upload tool resolves Git LFS pointers to real cached LFS objects before uploading. Do not replace it with a plain working-tree `rclone copy`, because many old-repository files are LFS pointer files.
 

@@ -67,6 +67,7 @@ python tools\upload_objects.py `
 
 - `--transfer-mode rcat`：由 Python 打开源文件并通过 stdin 传给 `rclone rcat`，绕过 `rclone copyto` 在部分 Windows Unicode 本地路径上的解析问题。
 - `--skip-existing`：执行前用 `rclone lsf -R --files-only --format ps` 读取一次 R2 现有对象清单；只有对象 key 已存在且大小和 manifest 计划一致时才跳过，大小不一致会直接失败。
+- `--jobs 4`：可选并发上传数。默认 `--jobs 1` 保持串行；大量小文件恢复时可用较小并发值提升吞吐。
 
 小范围 pilot 示例：
 
@@ -90,6 +91,7 @@ python tools\upload_objects.py `
   --bucket tyut-ebooks-collection-neo `
   --sample 10 `
   --execute `
+  --jobs 4 `
   --transfer-mode rcat `
   --skip-existing `
   --rclone 'E:\Workplace\SW-Tools\rclone-v1.74.3-windows-amd64\rclone.exe'
