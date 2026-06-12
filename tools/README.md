@@ -63,6 +63,11 @@ python tools\upload_objects.py `
 
 执行上传必须显式传入 `--execute`。如果当前终端没有 `rclone` PATH，需要用 `--rclone` 指定完整路径。
 
+恢复或全量上传建议使用：
+
+- `--transfer-mode rcat`：由 Python 打开源文件并通过 stdin 传给 `rclone rcat`，绕过 `rclone copyto` 在部分 Windows Unicode 本地路径上的解析问题。
+- `--skip-existing`：执行前用 `rclone lsf -R --files-only --format ps` 读取一次 R2 现有对象清单；只有对象 key 已存在且大小和 manifest 计划一致时才跳过，大小不一致会直接失败。
+
 小范围 pilot 示例：
 
 ```powershell
@@ -72,6 +77,21 @@ python tools\upload_objects.py `
   --remote ebookneo-r2 `
   --bucket tyut-ebooks-collection-neo `
   --execute `
+  --rclone 'E:\Workplace\SW-Tools\rclone-v1.74.3-windows-amd64\rclone.exe'
+```
+
+恢复全量上传示例：
+
+```powershell
+python tools\upload_objects.py `
+  --manifest tmp\manifest-resources-full.jsonl `
+  --source ..\TYUT-ebooks-collection-private `
+  --remote ebookneo-r2 `
+  --bucket tyut-ebooks-collection-neo `
+  --sample 10 `
+  --execute `
+  --transfer-mode rcat `
+  --skip-existing `
   --rclone 'E:\Workplace\SW-Tools\rclone-v1.74.3-windows-amd64\rclone.exe'
 ```
 

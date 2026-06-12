@@ -90,7 +90,7 @@ Observed:
 - Pilot object was deleted after verification.
 - Final bucket listing returned empty output.
 
-No full migration upload has been started.
+The later owner-approved full migration upload started, failed partway through, and left a partial R2 object set. See "Full Upload Recovery State" below.
 
 ## Read-only Remote Permission Test
 
@@ -156,7 +156,7 @@ Observed:
 - The 7 pilot objects were deleted after verification.
 - Final bucket listing returned empty output.
 
-No full migration upload has been started.
+The later owner-approved full migration upload started, failed partway through, and left a partial R2 object set. See "Full Upload Recovery State" below.
 
 ## Read-only Fetch Pilot Result
 
@@ -206,7 +206,37 @@ Observed:
 - The temporary R2 pilot objects were deleted after verification.
 - Final bucket listing returned empty output.
 
-No full migration upload has been started.
+Later full migration state is recorded below.
+
+## Full Upload Recovery State
+
+Verified on 2026-06-12 after the failed first full upload attempt:
+
+- Current R2 bucket state:
+  - Objects: 567
+  - Size: 4,004,177,173 B / 3.729 GiB
+- Failed manifest line: 573
+- Failed source path:
+  `课件/大学物理/下/24年物理下ppt/14/14/题/光学 补充作业（1）：杨氏干涉.pdf`
+- Failed object key:
+  `objects/sha256/a8/7c/a87cff43d8d770ba8af7ee55f5012706788630b20ae3d5ba746398e43f4c6faf/光学 补充作业（1）：杨氏干涉.pdf`
+- Root cause: `rclone copyto` failed to resolve at least one valid Windows Unicode local source path, while Python could read the file and `rclone rcat` could upload the bytes.
+- Recovery choice: keep the partial R2 objects, resume with streamed upload, and skip already uploaded objects only when their R2 size matches the manifest plan.
+
+Resume command:
+
+```powershell
+python tools\upload_objects.py `
+  --manifest tmp\manifest-resources-full.jsonl `
+  --source ..\TYUT-ebooks-collection-private `
+  --remote ebookneo-r2 `
+  --bucket tyut-ebooks-collection-neo `
+  --sample 10 `
+  --execute `
+  --transfer-mode rcat `
+  --skip-existing `
+  --rclone 'E:\Workplace\SW-Tools\rclone-v1.74.3-windows-amd64\rclone.exe'
+```
 
 ## Local Manifest Verification Result
 

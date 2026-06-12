@@ -214,3 +214,9 @@ Decision:
 - Full upload has not started.
 - Preflight gates must be rerun immediately before execution.
 - Owner approval is still required before running the full `--execute` command.
+
+Later status update:
+
+- The owner later approved the full current-snapshot upload.
+- The first full upload attempt failed after partially uploading objects to R2.
+- Current recovery state and command are maintained in `docs/full-migration-runbook.md`; follow that runbook rather than the earlier "not started" status above.

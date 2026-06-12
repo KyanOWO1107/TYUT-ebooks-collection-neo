@@ -112,17 +112,104 @@ def run_command(command: list[str]) -> None:
     subprocess.run(command, check=True)
 
 
+def run_command_with_stdin(command: list[str], stdin) -> None:
+    subprocess.run(command, stdin=stdin, check=True)
+
+
+def run_json_command(command: list[str]) -> dict[str, object]:
+    parsed = json.loads(run_text_command(command))
+    if not isinstance(parsed, dict):
+        raise ValueError(f"Expected JSON object from command: {' '.join(command)}")
+    return parsed
+
+
+def run_json_list_command(command: list[str]) -> list[dict[str, object]]:
+    parsed = json.loads(run_text_command(command))
+    if not isinstance(parsed, list):
+        raise ValueError(f"Expected JSON list from command: {' '.join(command)}")
+    records: list[dict[str, object]] = []
+    for index, item in enumerate(parsed):
+        if not isinstance(item, dict):
+            raise ValueError(f"Expected object at JSON list index {index} from command: {' '.join(command)}")
+        records.append(item)
+    return records
+
+
+def run_text_command(command: list[str]) -> str:
+    result = subprocess.run(command, check=True, capture_output=True)
+    return result.stdout.decode("utf-8")
+
+
+def load_remote_inventory(
+    rclone_exe: str,
+    remote: str,
+    bucket: str,
+    runner=run_text_command,
+) -> dict[str, int]:
+    prefix = f"{remote}:{bucket}/objects"
+    output = runner([rclone_exe, "lsf", "-R", "--files-only", "--format", "ps", prefix])
+    inventory: dict[str, int] = {}
+    for line_number, line in enumerate(output.splitlines(), start=1):
+        if not line:
+            continue
+        path, separator, size_text = line.rpartition(";")
+        if not separator or not path:
+            raise ValueError(f"Remote inventory line {line_number} is not in path;size format")
+        try:
+            size = int(size_text)
+        except ValueError as exc:
+            raise ValueError(f"Remote inventory line {line_number} has invalid size: {size_text}") from exc
+        inventory[f"objects/{path.lstrip('/')}"] = size
+    return inventory
+
+
+def existing_remote_file_matches_size(item: UploadItem, remote_stat: dict[str, object]) -> bool:
+    is_dir = remote_stat.get("IsDir")
+    size = remote_stat.get("Size")
+    if is_dir is False:
+        if not isinstance(size, int):
+            raise ValueError(f"Remote stat has invalid size for {item.remote_path}: {size}")
+        if size != item.size:
+            raise ValueError(f"Remote size mismatch for {item.remote_path}: expected {item.size}, got {size}")
+        return True
+    return False
+
+
 def execute_upload_plan(
     plan: UploadPlan,
     runner,
     rclone_exe: str,
+    transfer_mode: str = "copyto",
+    skip_existing: bool = False,
+    stat_runner=None,
+    remote_inventory: dict[str, int] | None = None,
 ) -> int:
     uploaded = 0
+    if transfer_mode not in {"copyto", "rcat"}:
+        raise ValueError(f"Unsupported transfer mode: {transfer_mode}")
+    if stat_runner is None:
+        stat_runner = run_json_command
     for item in plan.items:
         source_path = Path(item.source_path)
         if not source_path.is_file():
             raise FileNotFoundError(f"Upload source does not exist: {source_path}")
-        runner([rclone_exe, "copyto", str(source_path), item.remote_path])
+        if skip_existing:
+            if remote_inventory is None:
+                remote_stat = stat_runner([rclone_exe, "lsjson", "--stat", item.remote_path])
+                if existing_remote_file_matches_size(item, remote_stat):
+                    continue
+            elif item.object_key in remote_inventory:
+                remote_size = remote_inventory[item.object_key]
+                if remote_size != item.size:
+                    raise ValueError(
+                        f"Remote size mismatch for {item.remote_path}: expected {item.size}, got {remote_size}"
+                    )
+                continue
+        if transfer_mode == "copyto":
+            runner([rclone_exe, "copyto", str(source_path), item.remote_path])
+        else:
+            with source_path.open("rb") as handle:
+                runner([rclone_exe, "rcat", item.remote_path], handle)
         uploaded += 1
     return uploaded
 
@@ -160,6 +247,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--sample", type=int, default=5, help="Number of planned uploads to print.")
     parser.add_argument("--execute", action="store_true", help="Actually upload objects.")
     parser.add_argument(
+        "--skip-existing",
+        action="store_true",
+        help="Before upload, skip a remote object only when rclone reports an existing file with the expected size.",
+    )
+    parser.add_argument(
+        "--transfer-mode",
+        choices=("copyto", "rcat"),
+        default="copyto",
+        help="Use copyto for normal path uploads or rcat to stream file bytes through stdin.",
+    )
+    parser.add_argument(
         "--rclone",
         default="rclone",
         help="Path to rclone executable. Use an absolute path if rclone is not in PATH.",
@@ -177,8 +275,20 @@ def main() -> int:
         execute=args.execute,
     )
     print_plan(plan, args.sample)
+    remote_inventory = None
+    if args.execute and args.skip_existing:
+        remote_inventory = load_remote_inventory(args.rclone, args.remote, args.bucket)
+        print(f"Existing remote objects: {len(remote_inventory)}")
     if args.execute:
-        uploaded = execute_upload_plan(plan, run_command, args.rclone)
+        runner = run_command if args.transfer_mode == "copyto" else run_command_with_stdin
+        uploaded = execute_upload_plan(
+            plan,
+            runner,
+            args.rclone,
+            transfer_mode=args.transfer_mode,
+            skip_existing=args.skip_existing,
+            remote_inventory=remote_inventory,
+        )
         print(f"Uploaded objects: {uploaded}")
     return 0
 
