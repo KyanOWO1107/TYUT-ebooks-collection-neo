@@ -202,6 +202,15 @@ Verified bytes: 17091 (16.690 KiB)
 Issues: 0
 ```
 
-- [ ] **Step 5: Decide full migration readiness**
+- [x] **Step 5: Decide full migration readiness**
 
 Proceed only when pilot upload, fetch, and verification all pass.
+
+Readiness recorded on 2026-06-12 in `docs/full-migration-runbook.md`.
+
+Decision:
+
+- Technical chain is ready for an owner-approved full current-snapshot upload.
+- Full upload has not started.
+- Preflight gates must be rerun immediately before execution.
+- Owner approval is still required before running the full `--execute` command.

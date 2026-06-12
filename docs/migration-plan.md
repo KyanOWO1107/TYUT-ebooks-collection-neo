@@ -51,6 +51,8 @@
 - 生成迁移报告。
 - 迁移报告应明确说明：本次迁移是当前快照迁移，不是旧仓库历史归档迁移。
 
+全量迁移前必须先阅读并执行 `docs/full-migration-runbook.md` 中的 preflight gates。该 runbook 当前结论是：技术链路已经通过试点验证，但全量上传仍需仓库 owner 明确批准。
+
 ## Phase 4: 新流程上线
 
 - Git 只提交 manifest、工具和文档。
