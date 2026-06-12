@@ -4,6 +4,7 @@
 
 - Bucket: `tyut-ebooks-collection-neo`
 - rclone remote: `ebookneo-r2`
+- read-only rclone remote: `ebookneo-r2-readonly`
 - rclone executable: `E:\Workplace\SW-Tools\rclone-v1.74.3-windows-amd64\rclone.exe`
 
 The current shell session does not resolve `rclone` through PATH, so commands should use the explicit executable path unless a new terminal confirms PATH is active.
@@ -90,6 +91,30 @@ Observed:
 - Final bucket listing returned empty output.
 
 No full migration upload has been started.
+
+## Read-only Remote Permission Test
+
+Verified on 2026-06-12 with the read-only remote `ebookneo-r2-readonly`.
+
+Setup:
+
+- Write-capable remote: `ebookneo-r2`
+- Read-only remote: `ebookneo-r2-readonly`
+- Temporary object: `permission-tests/readonly-download-test.txt`
+
+Observed:
+
+- `ebookneo-r2-readonly` is visible in `rclone listremotes`.
+- Listing the empty bucket through `ebookneo-r2-readonly` succeeded.
+- A 100-byte temporary object was uploaded with the write-capable remote.
+- The read-only remote listed `readonly-download-test.txt`.
+- `rclone lsjson --stat` through the read-only remote reported size `100`.
+- Download through the read-only remote succeeded.
+- Downloaded SHA256 matched:
+  `EA0E024CA0830DBB09B25B4EA5D652A5D1C3C72B81E043AC24FD7C64250B4A37`
+- Attempting to upload through `ebookneo-r2-readonly` failed with `403 AccessDenied`.
+- The temporary object was deleted with the write-capable remote.
+- Final listings for the bucket root and `permission-tests/` returned empty output.
 
 ## Directory Pilot Upload Result
 
