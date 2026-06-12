@@ -61,4 +61,26 @@ python tools\upload_objects.py `
 - 0 字节对象会保留在 manifest 中，但不会计划上传到 R2。
 - R2 bucket 在 dry-run 后仍为空。
 
-当前 `--execute` 会直接拒绝上传。真实上传逻辑需要在下一阶段单独实现和验证。
+执行上传必须显式传入 `--execute`。如果当前终端没有 `rclone` PATH，需要用 `--rclone` 指定完整路径。
+
+小范围 pilot 示例：
+
+```powershell
+python tools\upload_objects.py `
+  --manifest tmp\pilot-upload.jsonl `
+  --source ..\TYUT-ebooks-collection-private `
+  --remote ebookneo-r2 `
+  --bucket tyut-ebooks-collection-neo `
+  --execute `
+  --rclone 'E:\Workplace\SW-Tools\rclone-v1.74.3-windows-amd64\rclone.exe'
+```
+
+2026-06-12 的 pilot 上传结果：
+
+- Manifest records: 1
+- Unique uploads: 1
+- Upload bytes: 18 B
+- Uploaded object: `objects/sha256/6a/6a/6a6a80e3b4df4058d4b89cbec2beaf2f0f5eab7e4a8e065a9ac34126ab286800/input_assgin02_03.dat`
+- Downloaded copy SHA256 matched the source.
+- Pilot object was deleted after verification.
+- R2 bucket listing returned empty after cleanup.

@@ -2,9 +2,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.scan_manifest import real_source_for
 
 
 REQUIRED_FIELDS = {"path", "object_key", "size", "sha256"}
@@ -56,8 +63,14 @@ def remote_path_for(remote: str, bucket: str, record: dict[str, Any]) -> str:
     return f"{remote}:{bucket}/{record['object_key'].lstrip('/')}"
 
 
-def source_object_hint(source_repo: Path, record: dict[str, Any]) -> str:
-    return str(source_repo / record["path"])
+def source_object_path(source_repo: Path, record: dict[str, Any]) -> Path:
+    source_path = source_repo / record["path"]
+    real_path, size, digest = real_source_for(source_repo, source_path)
+    if size != record["size"]:
+        raise ValueError(f"Manifest size mismatch for {record['path']}: expected {record['size']}, got {size}")
+    if digest != record["sha256"]:
+        raise ValueError(f"Manifest sha256 mismatch for {record['path']}: expected {record['sha256']}, got {digest}")
+    return real_path
 
 
 def build_upload_plan(
@@ -76,8 +89,9 @@ def build_upload_plan(
         digest = record["sha256"]
         if digest in unique_by_sha:
             continue
+        real_path = source_object_path(source_repo, record)
         unique_by_sha[digest] = UploadItem(
-            source_path=source_object_hint(source_repo, record),
+            source_path=str(real_path),
             object_key=record["object_key"],
             sha256=digest,
             size=record["size"],
@@ -92,6 +106,25 @@ def build_upload_plan(
         execute=execute,
         items=items,
     )
+
+
+def run_command(command: list[str]) -> None:
+    subprocess.run(command, check=True)
+
+
+def execute_upload_plan(
+    plan: UploadPlan,
+    runner,
+    rclone_exe: str,
+) -> int:
+    uploaded = 0
+    for item in plan.items:
+        source_path = Path(item.source_path)
+        if not source_path.is_file():
+            raise FileNotFoundError(f"Upload source does not exist: {source_path}")
+        runner([rclone_exe, "copyto", str(source_path), item.remote_path])
+        uploaded += 1
+    return uploaded
 
 
 def format_bytes(size: int) -> str:
@@ -125,7 +158,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--remote", default="ebookneo-r2", help="rclone remote name.")
     parser.add_argument("--bucket", default="tyut-ebooks-collection-neo", help="R2 bucket name.")
     parser.add_argument("--sample", type=int, default=5, help="Number of planned uploads to print.")
-    parser.add_argument("--execute", action="store_true", help="Actually upload objects. Not implemented yet.")
+    parser.add_argument("--execute", action="store_true", help="Actually upload objects.")
+    parser.add_argument(
+        "--rclone",
+        default="rclone",
+        help="Path to rclone executable. Use an absolute path if rclone is not in PATH.",
+    )
     return parser.parse_args()
 
 
@@ -140,7 +178,8 @@ def main() -> int:
     )
     print_plan(plan, args.sample)
     if args.execute:
-        raise SystemExit("Refusing to upload: --execute mode has not been implemented yet.")
+        uploaded = execute_upload_plan(plan, run_command, args.rclone)
+        print(f"Uploaded objects: {uploaded}")
     return 0
 
 

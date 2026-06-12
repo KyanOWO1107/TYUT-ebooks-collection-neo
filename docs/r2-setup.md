@@ -54,3 +54,39 @@ Observed:
 - R2 bucket listing remained empty after the dry-run.
 
 The next R2 step should implement real upload behind an explicit `--execute` flag, starting with a tiny pilot manifest rather than the full manifest.
+
+## Pilot Upload Result
+
+Verified on 2026-06-12 with a single 18-byte current-snapshot file from the source repository:
+
+```text
+其他内容/@竞赛类/数学建模30种常用算法(Python代码)/0-1背包问题动态规划模型Python代码/基础0-1背包问题（动态规划）/input_assgin02_03.dat
+```
+
+Command:
+
+```powershell
+python tools\upload_objects.py `
+  --manifest tmp\pilot-upload.jsonl `
+  --source ..\TYUT-ebooks-collection-private `
+  --remote ebookneo-r2 `
+  --bucket tyut-ebooks-collection-neo `
+  --sample 1 `
+  --execute `
+  --rclone 'E:\Workplace\SW-Tools\rclone-v1.74.3-windows-amd64\rclone.exe'
+```
+
+Observed:
+
+- Mode: `EXECUTE`
+- Manifest records: 1
+- Unique uploads: 1
+- Unique upload bytes: 18 B
+- Uploaded objects: 1
+- Remote listing showed `input_assgin02_03.dat`.
+- Downloaded copy SHA256 matched source SHA256:
+  `6A6A80E3B4DF4058D4B89CBEC2BEAF2F0F5EAB7E4A8E065A9AC34126AB286800`
+- Pilot object was deleted after verification.
+- Final bucket listing returned empty output.
+
+No full migration upload has been started.

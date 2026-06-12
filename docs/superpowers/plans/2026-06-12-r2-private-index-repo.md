@@ -133,6 +133,15 @@ The tool skips 0-byte records for upload while preserving them in manifest total
 
 Upload a small selected directory, check each object with `HeadObject`, then write a pilot report.
 
+Partial pilot verified 2026-06-12 with one 18-byte current-snapshot file:
+
+```text
+python tools\upload_objects.py --manifest tmp\pilot-upload.jsonl --source ..\TYUT-ebooks-collection-private --remote ebookneo-r2 --bucket tyut-ebooks-collection-neo --sample 1 --execute --rclone E:\Workplace\SW-Tools\rclone-v1.74.3-windows-amd64\rclone.exe
+Uploaded objects: 1
+```
+
+The uploaded object was listed, downloaded, SHA256-verified, then deleted. Final bucket listing returned empty output. This proves the single-object upload path, but it is not yet a directory pilot.
+
 - [ ] **Step 4: Implement read-only fetch**
 
 Download pilot objects with read-only credentials into `downloads/` and verify sha256.
