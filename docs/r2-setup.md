@@ -32,5 +32,25 @@ No resource files were uploaded during this test.
 
 ## Next Step
 
-The next R2 step should be an upload dry-run tool. It should read manifest records, compute planned remote keys, and require an explicit `--execute` flag before writing to R2.
+The upload dry-run tool now exists as `tools/upload_objects.py`.
 
+Verified on 2026-06-12:
+
+```powershell
+python tools\upload_objects.py `
+  --manifest tmp\manifest-resources-full.jsonl `
+  --source ..\TYUT-ebooks-collection-private `
+  --remote ebookneo-r2 `
+  --bucket tyut-ebooks-collection-neo `
+  --sample 2
+```
+
+Observed:
+
+- Mode: `DRY-RUN`
+- Manifest records: 10,937
+- Unique uploads: 10,064
+- Unique upload bytes: 18.385 GiB
+- R2 bucket listing remained empty after the dry-run.
+
+The next R2 step should implement real upload behind an explicit `--execute` flag, starting with a tiny pilot manifest rather than the full manifest.

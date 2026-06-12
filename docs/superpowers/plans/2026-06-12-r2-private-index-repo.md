@@ -93,7 +93,7 @@ Full dry-run totals:
 **Files:**
 
 - Create: `docs/r2-setup.md`
-- Create later: `tools/upload_objects.py`
+- Create: `tools/upload_objects.py`
 - Create later: `tools/fetch_objects.py`
 - Create later: `tools/verify_manifest.py`
 
@@ -109,9 +109,25 @@ Current non-secret configuration:
 
 Smoke test verified upload, list, download, SHA256 match, delete, and post-delete empty listing for a temporary object.
 
-- [ ] **Step 2: Implement upload dry-run**
+- [x] **Step 2: Implement upload dry-run**
 
 The upload tool must show planned R2 keys without writing unless an explicit `--execute` flag is present.
+
+Verified 2026-06-12:
+
+```text
+python -m unittest discover -s tests -v
+Ran 10 tests in 0.094s
+OK
+
+python tools\upload_objects.py --manifest tmp\manifest-resources-full.jsonl --source ..\TYUT-ebooks-collection-private --remote ebookneo-r2 --bucket tyut-ebooks-collection-neo --sample 2
+Mode: DRY-RUN
+Manifest records: 10937
+Unique uploads: 10064
+Unique upload bytes: 19740368879 (18.385 GiB)
+```
+
+The tool skips 0-byte records for upload while preserving them in manifest totals. The R2 bucket listing remained empty after the dry-run.
 
 - [ ] **Step 3: Implement one-directory pilot upload**
 

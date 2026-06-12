@@ -37,3 +37,28 @@ python tools\scan_manifest.py `
 - 重复记录：872
 
 当前阶段不放真实凭据，也不连接 R2。
+
+## upload_objects.py
+
+`upload_objects.py` 当前只生成上传计划，默认不会写 R2。
+
+示例：
+
+```powershell
+python tools\upload_objects.py `
+  --manifest tmp\manifest-resources-full.jsonl `
+  --source ..\TYUT-ebooks-collection-private `
+  --remote ebookneo-r2 `
+  --bucket tyut-ebooks-collection-neo `
+  --sample 3
+```
+
+2026-06-12 的 dry-run 结果：
+
+- Manifest records: 10,937
+- Unique uploads: 10,064
+- Unique upload bytes: 18.385 GiB
+- 0 字节对象会保留在 manifest 中，但不会计划上传到 R2。
+- R2 bucket 在 dry-run 后仍为空。
+
+当前 `--execute` 会直接拒绝上传。真实上传逻辑需要在下一阶段单独实现和验证。

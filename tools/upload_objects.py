@@ -1,0 +1,148 @@
+from __future__ import annotations
+
+import argparse
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+
+REQUIRED_FIELDS = {"path", "object_key", "size", "sha256"}
+
+
+@dataclass(frozen=True)
+class UploadItem:
+    source_path: str
+    object_key: str
+    sha256: str
+    size: int
+    remote_path: str
+
+
+@dataclass(frozen=True)
+class UploadPlan:
+    total_records: int
+    unique_uploads: int
+    total_bytes: int
+    execute: bool
+    items: tuple[UploadItem, ...]
+
+
+def load_manifest_records(manifest_path: Path) -> list[dict[str, Any]]:
+    records: list[dict[str, Any]] = []
+    with manifest_path.open("r", encoding="utf-8") as handle:
+        for line_number, line in enumerate(handle, start=1):
+            stripped = line.strip()
+            if not stripped:
+                continue
+            record = json.loads(stripped)
+            missing = REQUIRED_FIELDS - set(record)
+            if missing:
+                missing_text = ", ".join(sorted(missing))
+                raise ValueError(f"{manifest_path}:{line_number} missing required fields: {missing_text}")
+            if not isinstance(record["path"], str):
+                raise ValueError(f"{manifest_path}:{line_number} path must be a string")
+            if not isinstance(record["object_key"], str):
+                raise ValueError(f"{manifest_path}:{line_number} object_key must be a string")
+            if not isinstance(record["sha256"], str) or len(record["sha256"]) != 64:
+                raise ValueError(f"{manifest_path}:{line_number} sha256 must be a 64-character string")
+            if not isinstance(record["size"], int) or record["size"] < 0:
+                raise ValueError(f"{manifest_path}:{line_number} size must be a non-negative integer")
+            records.append(record)
+    return records
+
+
+def remote_path_for(remote: str, bucket: str, record: dict[str, Any]) -> str:
+    return f"{remote}:{bucket}/{record['object_key'].lstrip('/')}"
+
+
+def source_object_hint(source_repo: Path, record: dict[str, Any]) -> str:
+    return str(source_repo / record["path"])
+
+
+def build_upload_plan(
+    manifest_path: Path,
+    source_repo: Path,
+    remote: str,
+    bucket: str,
+    execute: bool,
+) -> UploadPlan:
+    records = load_manifest_records(manifest_path)
+    unique_by_sha: dict[str, UploadItem] = {}
+
+    for record in records:
+        if record["size"] == 0:
+            continue
+        digest = record["sha256"]
+        if digest in unique_by_sha:
+            continue
+        unique_by_sha[digest] = UploadItem(
+            source_path=source_object_hint(source_repo, record),
+            object_key=record["object_key"],
+            sha256=digest,
+            size=record["size"],
+            remote_path=remote_path_for(remote, bucket, record),
+        )
+
+    items = tuple(unique_by_sha.values())
+    return UploadPlan(
+        total_records=len(records),
+        unique_uploads=len(items),
+        total_bytes=sum(item.size for item in items),
+        execute=execute,
+        items=items,
+    )
+
+
+def format_bytes(size: int) -> str:
+    if size >= 1024**3:
+        return f"{size / 1024**3:.3f} GiB"
+    if size >= 1024**2:
+        return f"{size / 1024**2:.3f} MiB"
+    if size >= 1024:
+        return f"{size / 1024:.3f} KiB"
+    return f"{size} B"
+
+
+def print_plan(plan: UploadPlan, sample_count: int) -> None:
+    mode = "EXECUTE" if plan.execute else "DRY-RUN"
+    print(f"Mode: {mode}")
+    print(f"Manifest records: {plan.total_records}")
+    print(f"Unique uploads: {plan.unique_uploads}")
+    print(f"Unique upload bytes: {plan.total_bytes} ({format_bytes(plan.total_bytes)})")
+    if plan.items:
+        print("Sample uploads:")
+        for item in plan.items[:sample_count]:
+            print(f"- {item.sha256} {format_bytes(item.size)}")
+            print(f"  from: {item.source_path}")
+            print(f"  to:   {item.remote_path}")
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Plan object uploads from a JSONL manifest.")
+    parser.add_argument("--manifest", required=True, type=Path, help="Path to files.jsonl.")
+    parser.add_argument("--source", required=True, type=Path, help="Path to the source resource repository.")
+    parser.add_argument("--remote", default="ebookneo-r2", help="rclone remote name.")
+    parser.add_argument("--bucket", default="tyut-ebooks-collection-neo", help="R2 bucket name.")
+    parser.add_argument("--sample", type=int, default=5, help="Number of planned uploads to print.")
+    parser.add_argument("--execute", action="store_true", help="Actually upload objects. Not implemented yet.")
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
+    plan = build_upload_plan(
+        args.manifest.resolve(),
+        args.source.resolve(),
+        args.remote,
+        args.bucket,
+        execute=args.execute,
+    )
+    print_plan(plan, args.sample)
+    if args.execute:
+        raise SystemExit("Refusing to upload: --execute mode has not been implemented yet.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
