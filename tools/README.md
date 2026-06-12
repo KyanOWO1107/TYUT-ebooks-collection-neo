@@ -40,7 +40,7 @@ python tools\scan_manifest.py `
 
 ## upload_objects.py
 
-`upload_objects.py` 当前只生成上传计划，默认不会写 R2。
+`upload_objects.py` 读取 manifest 生成上传计划，默认不会写 R2。
 
 示例：
 
@@ -83,4 +83,28 @@ python tools\upload_objects.py `
 - Uploaded object: `objects/sha256/6a/6a/6a6a80e3b4df4058d4b89cbec2beaf2f0f5eab7e4a8e065a9ac34126ab286800/input_assgin02_03.dat`
 - Downloaded copy SHA256 matched the source.
 - Pilot object was deleted after verification.
+- R2 bucket listing returned empty after cleanup.
+
+目录级 pilot 示例：
+
+```powershell
+python tools\upload_objects.py `
+  --manifest tmp\pilot-directory-upload.jsonl `
+  --source ..\TYUT-ebooks-collection-private `
+  --remote ebookneo-r2 `
+  --bucket tyut-ebooks-collection-neo `
+  --sample 7 `
+  --execute `
+  --rclone 'E:\Workplace\SW-Tools\rclone-v1.74.3-windows-amd64\rclone.exe'
+```
+
+2026-06-12 的目录级 pilot 上传结果：
+
+- Source directory: `资料/数据结构/数据结构史上最全题库/书课后习题/部分习题答案`
+- Manifest records: 7
+- Unique uploads: 7
+- Upload bytes: 17,091 B
+- `rclone lsjson --stat` confirmed all 7 remote objects with matching sizes.
+- All 7 downloaded copies matched manifest SHA256 values.
+- Pilot objects were deleted after verification.
 - R2 bucket listing returned empty after cleanup.

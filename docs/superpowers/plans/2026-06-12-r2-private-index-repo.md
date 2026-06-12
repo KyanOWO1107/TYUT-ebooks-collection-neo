@@ -129,7 +129,7 @@ Unique upload bytes: 19740368879 (18.385 GiB)
 
 The tool skips 0-byte records for upload while preserving them in manifest totals. The R2 bucket listing remained empty after the dry-run.
 
-- [ ] **Step 3: Implement one-directory pilot upload**
+- [x] **Step 3: Implement one-directory pilot upload**
 
 Upload a small selected directory, check each object with `HeadObject`, then write a pilot report.
 
@@ -141,6 +141,27 @@ Uploaded objects: 1
 ```
 
 The uploaded object was listed, downloaded, SHA256-verified, then deleted. Final bucket listing returned empty output. This proves the single-object upload path, but it is not yet a directory pilot.
+
+Directory pilot verified 2026-06-12 with this source directory:
+
+```text
+资料/数据结构/数据结构史上最全题库/书课后习题/部分习题答案
+```
+
+```text
+python tools\upload_objects.py --manifest tmp\pilot-directory-upload.jsonl --source ..\TYUT-ebooks-collection-private --remote ebookneo-r2 --bucket tyut-ebooks-collection-neo --sample 7 --execute --rclone E:\Workplace\SW-Tools\rclone-v1.74.3-windows-amd64\rclone.exe
+Uploaded objects: 7
+```
+
+Directory pilot totals:
+
+- Manifest records: 7
+- Unique uploads: 7
+- Upload bytes: 17,091 B
+- Remote object check: 7/7 `rclone lsjson --stat` size matches
+- Download verification: 7/7 SHA256 matches
+- Cleanup: 7 pilot objects deleted
+- Final R2 bucket listing returned empty output
 
 - [ ] **Step 4: Implement read-only fetch**
 

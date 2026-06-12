@@ -30,7 +30,7 @@ Observed:
 
 No resource files were uploaded during this test.
 
-## Next Step
+## Upload Dry-run Result
 
 The upload dry-run tool now exists as `tools/upload_objects.py`.
 
@@ -53,9 +53,9 @@ Observed:
 - Unique upload bytes: 18.385 GiB
 - R2 bucket listing remained empty after the dry-run.
 
-The next R2 step should implement real upload behind an explicit `--execute` flag, starting with a tiny pilot manifest rather than the full manifest.
+Real upload is guarded behind an explicit `--execute` flag.
 
-## Pilot Upload Result
+## Single-object Pilot Upload Result
 
 Verified on 2026-06-12 with a single 18-byte current-snapshot file from the source repository:
 
@@ -87,6 +87,48 @@ Observed:
 - Downloaded copy SHA256 matched source SHA256:
   `6A6A80E3B4DF4058D4B89CBEC2BEAF2F0F5EAB7E4A8E065A9AC34126AB286800`
 - Pilot object was deleted after verification.
+- Final bucket listing returned empty output.
+
+No full migration upload has been started.
+
+## Directory Pilot Upload Result
+
+Verified on 2026-06-12 with this current-snapshot source directory:
+
+```text
+资料/数据结构/数据结构史上最全题库/书课后习题/部分习题答案
+```
+
+Pilot manifest:
+
+```text
+tmp/pilot-directory-upload.jsonl
+```
+
+Command:
+
+```powershell
+python tools\upload_objects.py `
+  --manifest tmp\pilot-directory-upload.jsonl `
+  --source ..\TYUT-ebooks-collection-private `
+  --remote ebookneo-r2 `
+  --bucket tyut-ebooks-collection-neo `
+  --sample 7 `
+  --execute `
+  --rclone 'E:\Workplace\SW-Tools\rclone-v1.74.3-windows-amd64\rclone.exe'
+```
+
+Observed:
+
+- Mode: `EXECUTE`
+- Manifest records: 7
+- Unique uploads: 7
+- Unique upload bytes: 17,091 B
+- Uploaded objects: 7
+- `rclone lsjson --stat` confirmed all 7 remote objects with matching sizes.
+- Each uploaded object was downloaded back into `tmp/pilot-directory-downloads`.
+- All 7 downloaded files matched the manifest SHA256 values.
+- The 7 pilot objects were deleted after verification.
 - Final bucket listing returned empty output.
 
 No full migration upload has been started.
