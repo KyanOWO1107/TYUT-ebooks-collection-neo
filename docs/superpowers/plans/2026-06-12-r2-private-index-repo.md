@@ -47,28 +47,46 @@ The migration plan records freeze, dry-run manifest, R2 pilot, full migration, r
 
 **Files:**
 
-- Create later: `tools/scan_manifest.py`
-- Create later: `tests/test_scan_manifest.py`
+- Create: `tools/scan_manifest.py`
+- Create: `tests/test_scan_manifest.py`
 
-- [ ] **Step 1: Write tests for LFS pointer detection**
+- [x] **Step 1: Write tests for LFS pointer detection**
 
 Create fixtures with a normal text file, a hydrated binary-like sample, and a Git LFS pointer file containing `version`, `oid sha256`, and `size` lines.
 
-- [ ] **Step 2: Implement pointer parsing**
+- [x] **Step 2: Implement pointer parsing**
 
 Implement a parser that returns `oid` and declared size only when all required Git LFS pointer fields are valid.
 
-- [ ] **Step 3: Resolve pointer objects from `.git/lfs/objects`**
+- [x] **Step 3: Resolve pointer objects from `.git/lfs/objects`**
 
 Map a sha256 oid to `.git/lfs/objects/<first2>/<next2>/<oid>` and fail loudly when the object is missing.
 
-- [ ] **Step 4: Emit JSONL manifest records**
+- [x] **Step 4: Emit JSONL manifest records**
 
 For each source path, calculate or resolve real sha256, size, object key, storage, visibility, and updated date.
 
-- [ ] **Step 5: Verify dry-run totals**
+- [x] **Step 5: Verify dry-run totals**
 
 Run the scanner on the old repository in read-only mode and compare totals with the known planning baseline.
+
+Verified 2026-06-12:
+
+```text
+python -m unittest tests.test_scan_manifest -v
+Ran 6 tests in 0.062s
+OK
+
+python tools\scan_manifest.py --source ..\TYUT-ebooks-collection-private --output tmp\manifest-resources-full.jsonl --include '@课程列表' --include '其他内容' --include '教材' --include '课件' --include '资料'
+Wrote 10937 manifest records to tmp\manifest-resources-full.jsonl
+```
+
+Full dry-run totals:
+
+- Raw size: 18.966 GiB
+- Unique sha256 objects: 10,065
+- Unique object size: 18.385 GiB
+- Duplicate records: 872
 
 ### Task 3: Future R2 Pilot
 
@@ -98,4 +116,3 @@ Download pilot objects with read-only credentials into `downloads/` and verify s
 - [ ] **Step 5: Decide full migration readiness**
 
 Proceed only when pilot upload, fetch, and verification all pass.
-
