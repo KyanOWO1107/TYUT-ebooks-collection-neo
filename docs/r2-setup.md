@@ -207,3 +207,25 @@ Observed:
 - Final bucket listing returned empty output.
 
 No full migration upload has been started.
+
+## Local Manifest Verification Result
+
+Verified on 2026-06-12 using `tools/verify_manifest.py` against the read-only fetch pilot download tree.
+
+Command:
+
+```powershell
+python tools\verify_manifest.py `
+  --manifest tmp\pilot-directory-upload.jsonl `
+  --download-root downloads\pilot-directory
+```
+
+Observed:
+
+- Status: `OK`
+- Manifest records: 7
+- Verified files: 7
+- Verified bytes: 17,091 B
+- Issues: 0
+
+This check is local only; it does not access R2 and does not modify the source repository.

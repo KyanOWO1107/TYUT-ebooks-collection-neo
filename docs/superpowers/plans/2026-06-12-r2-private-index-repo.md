@@ -187,6 +187,21 @@ Fetch pilot totals:
 - Cleanup: 7 temporary R2 pilot objects deleted
 - Final R2 bucket listing returned empty output
 
+- [x] **Step 4.5: Implement local manifest verification**
+
+Verify the fetched pilot download tree without accessing R2.
+
+Implemented `tools/verify_manifest.py` and verified on 2026-06-12:
+
+```text
+python tools\verify_manifest.py --manifest tmp\pilot-directory-upload.jsonl --download-root downloads\pilot-directory
+Status: OK
+Manifest records: 7
+Verified files: 7
+Verified bytes: 17091 (16.690 KiB)
+Issues: 0
+```
+
 - [ ] **Step 5: Decide full migration readiness**
 
 Proceed only when pilot upload, fetch, and verification all pass.

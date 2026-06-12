@@ -149,3 +149,28 @@ python tools\fetch_objects.py `
 - Local downloaded bytes: 17,091 B
 - The temporary R2 pilot objects were deleted after verification.
 - Final R2 bucket listing returned empty output.
+
+## verify_manifest.py
+
+`verify_manifest.py` 只读校验本地下载目录是否和 manifest 一致。它会检查：
+
+- manifest 中的每个文件都存在。
+- 本地文件大小和 manifest `size` 一致。
+- 本地文件 SHA256 和 manifest `sha256` 一致。
+- 下载目录里没有 manifest 之外的额外文件。
+
+示例：
+
+```powershell
+python tools\verify_manifest.py `
+  --manifest tmp\pilot-directory-upload.jsonl `
+  --download-root downloads\pilot-directory
+```
+
+2026-06-12 的 pilot 校验结果：
+
+- Status: `OK`
+- Manifest records: 7
+- Verified files: 7
+- Verified bytes: 17,091 B
+- Issues: 0
