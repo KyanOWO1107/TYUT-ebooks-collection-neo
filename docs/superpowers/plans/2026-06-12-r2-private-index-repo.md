@@ -92,14 +92,22 @@ Full dry-run totals:
 
 **Files:**
 
-- Create later: `docs/r2-setup.md`
+- Create: `docs/r2-setup.md`
 - Create later: `tools/upload_objects.py`
 - Create later: `tools/fetch_objects.py`
 - Create later: `tools/verify_manifest.py`
 
-- [ ] **Step 1: Document private Bucket setup**
+- [x] **Step 1: Document private Bucket setup**
 
 Write exact Cloudflare dashboard steps for private Bucket creation and read/write token separation.
+
+Current non-secret configuration:
+
+- Bucket: `tyut-ebooks-collection-neo`
+- rclone remote: `ebookneo-r2`
+- rclone executable: `E:\Workplace\SW-Tools\rclone-v1.74.3-windows-amd64\rclone.exe`
+
+Smoke test verified upload, list, download, SHA256 match, delete, and post-delete empty listing for a temporary object.
 
 - [ ] **Step 2: Implement upload dry-run**
 
