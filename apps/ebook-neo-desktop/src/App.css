@@ -102,15 +102,20 @@ button {
 }
 
 .brand-mark {
-  display: grid;
   width: 44px;
   height: 44px;
-  place-items: center;
-  border-radius: 8px;
-  color: #ffffff;
-  background: linear-gradient(135deg, var(--primary-strong), var(--accent));
-  font-weight: 760;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  border-radius: 10px;
+  background: #ffffff;
   box-shadow: 0 10px 26px rgba(29, 99, 216, 0.26);
+}
+
+.brand-mark img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .brand h1,
@@ -148,6 +153,19 @@ button {
   background: transparent;
   text-align: left;
   cursor: pointer;
+}
+
+.folder-button[data-depth="1"] {
+  min-height: 34px;
+  padding-left: 28px;
+  color: var(--muted-strong);
+  font-size: 0.92rem;
+}
+
+.folder-button[data-depth="1"] svg {
+  width: 16px;
+  height: 16px;
+  opacity: 0.72;
 }
 
 .folder-button:hover,

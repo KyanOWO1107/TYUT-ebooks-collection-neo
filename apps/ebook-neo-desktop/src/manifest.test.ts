@@ -50,10 +50,12 @@ describe("manifest helpers", () => {
     });
   });
 
-  it("builds top-level folder summaries", () => {
+  it("builds top-level and second-level folder summaries for the sidebar", () => {
     expect(buildFolderSummaries(records)).toEqual([
-      { path: "资料", files: 2, bytes: 3072 },
-      { path: "课件", files: 1, bytes: 4096 },
+      { path: "资料", label: "资料", files: 2, bytes: 3072, depth: 0 },
+      { path: "资料/数据结构", label: "数据结构", files: 2, bytes: 3072, depth: 1 },
+      { path: "课件", label: "课件", files: 1, bytes: 4096, depth: 0 },
+      { path: "课件/大学物理", label: "大学物理", files: 1, bytes: 4096, depth: 1 },
     ]);
   });
 

@@ -16,8 +16,10 @@ export type CollectionSummary = {
 
 export type FolderSummary = {
   path: string;
+  label: string;
   files: number;
   bytes: number;
+  depth: number;
 };
 
 export type ThemeMode = "light" | "dark";
@@ -72,17 +74,23 @@ export function summarizeRecords(records: ManifestRecord[]): CollectionSummary {
 }
 
 export function buildFolderSummaries(records: ManifestRecord[]): FolderSummary[] {
-  const byRoot = new Map<string, FolderSummary>();
+  const byPath = new Map<string, FolderSummary>();
 
   for (const record of records) {
-    const root = record.path.split("/")[0] || record.path;
-    const summary = byRoot.get(root) ?? { path: root, files: 0, bytes: 0 };
-    summary.files += 1;
-    summary.bytes += record.size;
-    byRoot.set(root, summary);
+    const segments = record.path.split("/").filter(Boolean);
+    const folderPaths = segments.length >= 2 ? [segments[0], `${segments[0]}/${segments[1]}`] : [record.path];
+
+    for (const [index, path] of folderPaths.entries()) {
+      const pathSegments = path.split("/");
+      const label = pathSegments[pathSegments.length - 1] || path;
+      const summary = byPath.get(path) ?? { path, label, files: 0, bytes: 0, depth: index };
+      summary.files += 1;
+      summary.bytes += record.size;
+      byPath.set(path, summary);
+    }
   }
 
-  return Array.from(byRoot.values());
+  return Array.from(byPath.values());
 }
 
 export function filterRecords(records: ManifestRecord[], query: string): ManifestRecord[] {

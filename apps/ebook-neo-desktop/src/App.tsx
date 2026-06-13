@@ -191,7 +191,9 @@ function App() {
     <main className="app-shell" data-theme={themeAttribute(downloadSettings.theme)}>
       <aside className="sidebar" aria-label="资料分类">
         <div className="brand">
-          <div className="brand-mark">EN</div>
+          <div className="brand-mark" aria-hidden="true">
+            <img src="/favicon.png" alt="" />
+          </div>
           <div>
             <h1>Ebook Neo</h1>
             <p>TYUT R2 资料索引</p>
@@ -211,9 +213,11 @@ function App() {
               key={folder.path}
               onClick={() => setActiveFolder(folder.path)}
               data-active={activeFolder === folder.path}
+              data-depth={folder.depth}
+              title={folder.path}
             >
               <Folder size={18} />
-              <span>{folder.path}</span>
+              <span>{folder.label}</span>
               <strong>{folder.files.toLocaleString()}</strong>
             </button>
           ))}
