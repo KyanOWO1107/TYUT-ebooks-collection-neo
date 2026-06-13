@@ -6,7 +6,7 @@ The repository owner approved the first full upload. The first attempt failed pa
 
 ## Current Decision
 
-Status: full current-snapshot object upload completed. `tmp/manifest-resources-full.jsonl` is still ignored and has not yet been promoted into `manifests/files.jsonl`.
+Status: full current-snapshot object upload completed. `manifests/files.jsonl` is the committed manifest baseline for the uploaded snapshot.
 
 The migration scope is the old repository's current resource snapshot only. Do not enumerate old Git history, deleted files, replaced files, or old LFS objects that no longer appear in the current snapshot.
 
@@ -177,6 +177,6 @@ The full migration is not complete until all of these are true:
 - A post-upload verification sample passes through read-only fetch.
 - Local manifest verification passes for the fetched sample.
 - R2 object counts and bytes are recorded.
-- `manifests/files.jsonl` is promoted from ignored `tmp/` output into Git if the owner approves.
+- `manifests/files.jsonl` is committed as the uploaded snapshot baseline.
 - A migration report is committed.
 - Old repository remains unchanged unless the owner separately approves an archival or cleanup phase.

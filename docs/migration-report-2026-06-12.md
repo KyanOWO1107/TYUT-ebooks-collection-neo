@@ -69,6 +69,6 @@ Sample verification manifest:
 - `--skip-existing` is safe for recovery because it skips only existing R2 object keys whose size matches the manifest plan.
 - `--jobs 4` materially improved full recovery throughput over serial upload.
 
-## Remaining Decision
+## Manifest Baseline
 
-`tmp/manifest-resources-full.jsonl` is still ignored and not yet promoted into `manifests/files.jsonl`. Promote it only after the repository owner confirms that this first uploaded snapshot should become the committed index baseline.
+The owner confirmed that the uploaded snapshot should become the committed index baseline. `tmp/manifest-resources-full.jsonl` was promoted to `manifests/files.jsonl`.

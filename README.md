@@ -62,4 +62,4 @@
 - 全量迁移前 runbook：`docs/full-migration-runbook.md`。
 - 当前快照资料对象已上传到 R2，并记录迁移报告：`docs/migration-report-2026-06-12.md`。
 
-当前 R2 基线为 10,064 个对象，19,740,368,879 B / 18.385 GiB。`tmp/manifest-resources-full.jsonl` 仍未提交为 `manifests/files.jsonl`；需要 owner 确认后再把这次快照提升为 Git 中的索引基线。
+当前 R2 基线为 10,064 个对象，19,740,368,879 B / 18.385 GiB。`manifests/files.jsonl` 是这次当前快照迁移的正式索引基线。
