@@ -34,20 +34,19 @@
 添加资料：
 
 ```text
-1. 维护者把文件放入本地 staging 目录。
-2. 工具计算 sha256 和大小。
-3. 工具上传文件到 R2 私有 Bucket。
-4. 工具更新 manifests/files.jsonl。
-5. Git 只提交 manifest 和说明变化。
+1. 维护者在本地原资料仓库整理、添加或删除资料文件。
+2. neo 仓库工具从原资料仓库当前快照重新生成 manifest。
+3. neo 仓库工具按 sha256 只上传 R2 中缺失的新对象。
+4. 维护者提交并推送 neo 仓库中的 manifest、工具和说明变化。
 ```
 
 下载资料：
 
 ```text
-1. 协作者 git pull 最新索引。
+1. 协作者 git pull 最新 neo 索引仓库，或在 GUI 中点击“更新资源表”。
 2. 协作者配置只读 R2 凭据。
-3. 工具按 manifest 下载需要的资料。
-4. 工具按 sha256 校验本地文件。
+3. 协作者通过 GUI 或 fetch 工具搜索、筛选并下载需要的资料。
+4. 下载工具按 sha256 校验本地文件。
 ```
 
 ## 当前阶段
@@ -59,10 +58,11 @@
 - 旧仓库当前快照 dry-run manifest 扫描。
 - R2 写入、只读权限和小目录上传试点。
 - 只读下载工具和本地 manifest 校验工具。
-- 全量迁移前 runbook：`docs/full-migration-runbook.md`。
-- 当前快照资料对象已上传到 R2，并记录迁移报告：`docs/migration-report-2026-06-12.md`。
+- 全量迁移 runbook：`docs/full-migration-runbook.md`。
+- 初始快照资料对象已上传到 R2，并记录迁移报告：`docs/migration-report-2026-06-12.md`。
+- 2026-06-13 已从原资料仓库当前快照完成一次增量更新，记录见 `docs/update-report-2026-06-13.md`。
 
-当前 R2 基线为 10,064 个对象，19,740,368,879 B / 18.385 GiB。`manifests/files.jsonl` 是这次当前快照迁移的正式索引基线。
+当前 R2 状态为 10,382 个对象，23,350,644,569 B / 21.747 GiB。`manifests/files.jsonl` 是当前正式索引。
 
 ## 桌面客户端
 

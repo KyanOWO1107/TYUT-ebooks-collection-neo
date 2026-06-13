@@ -102,6 +102,20 @@ def build_manifest_record(repo_root: Path, source_path: Path, updated_at: str) -
     }
 
 
+def normalize_duplicate_object_keys(records: list[dict[str, object]]) -> list[dict[str, object]]:
+    object_key_by_sha: dict[str, str] = {}
+    normalized: list[dict[str, object]] = []
+    for record in records:
+        digest = record["sha256"]
+        if not isinstance(digest, str):
+            raise TypeError(f"sha256 must be a string: {digest!r}")
+        canonical_object_key = object_key_by_sha.setdefault(digest, str(record["object_key"]))
+        normalized_record = dict(record)
+        normalized_record["object_key"] = canonical_object_key
+        normalized.append(normalized_record)
+    return normalized
+
+
 def iter_source_files(repo_root: Path, include_roots: list[str] | None = None) -> list[Path]:
     ignored_parts = {".git"}
     allowed_roots: set[Path] | None = None
@@ -135,10 +149,13 @@ def write_manifest(
     if limit is not None:
         files = files[:limit]
 
+    records = normalize_duplicate_object_keys(
+        [build_manifest_record(repo_root, source_path, updated_at) for source_path in files]
+    )
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with output_path.open("w", encoding="utf-8", newline="\n") as handle:
-        for source_path in files:
-            record = build_manifest_record(repo_root, source_path, updated_at)
+        for record in records:
             handle.write(json.dumps(record, ensure_ascii=False, sort_keys=True))
             handle.write("\n")
     return len(files)

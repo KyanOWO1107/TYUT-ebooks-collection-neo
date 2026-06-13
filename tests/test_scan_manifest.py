@@ -9,6 +9,7 @@ from tools.scan_manifest import (
     iter_source_files,
     parse_lfs_pointer,
     resolve_lfs_object_path,
+    write_manifest,
 )
 
 
@@ -107,6 +108,24 @@ class ScanManifestTests(unittest.TestCase):
             files = iter_source_files(root, include_roots=["资料"])
 
         self.assertEqual([path.name for path in files], ["sample.pdf"])
+
+    def test_write_manifest_reuses_object_key_for_duplicate_sha256(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first = root / "资料" / "a.txt"
+            second = root / "资料" / "b.txt"
+            first.parent.mkdir()
+            first.write_bytes(b"same content")
+            second.write_bytes(b"same content")
+            output = root / "manifest.jsonl"
+
+            write_manifest(root, output, include_roots=["资料"])
+
+            records = [json.loads(line) for line in output.read_text(encoding="utf-8").splitlines()]
+
+        self.assertEqual(len(records), 2)
+        self.assertEqual(records[0]["sha256"], records[1]["sha256"])
+        self.assertEqual(records[0]["object_key"], records[1]["object_key"])
 
 
 if __name__ == "__main__":
