@@ -80,6 +80,84 @@ class FetchObjectsTests(unittest.TestCase):
         self.assertEqual(plan.total_bytes, 10)
         self.assertFalse(plan.execute)
 
+    def test_build_fetch_plan_filters_exact_manifest_paths(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = Path(tmp) / "files.jsonl"
+            records = [
+                {
+                    "path": "资料/a.txt",
+                    "object_key": "objects/sha256/aa/aa/" + "a" * 64 + "/a.txt",
+                    "size": 10,
+                    "sha256": "a" * 64,
+                },
+                {
+                    "path": "资料/b.txt",
+                    "object_key": "objects/sha256/bb/bb/" + "b" * 64 + "/b.txt",
+                    "size": 20,
+                    "sha256": "b" * 64,
+                },
+            ]
+            manifest.write_text(
+                "".join(json.dumps(record, ensure_ascii=False) + "\n" for record in records),
+                encoding="utf-8",
+            )
+
+            plan = build_fetch_plan(
+                manifest,
+                Path(tmp) / "downloads",
+                "ebookneo-r2-readonly",
+                "tyut-ebooks-collection-neo",
+                execute=False,
+                path_filters=("资料/b.txt",),
+            )
+
+        self.assertEqual(plan.total_records, 1)
+        self.assertEqual(plan.downloads, 1)
+        self.assertEqual(plan.total_bytes, 20)
+        self.assertEqual(plan.items[0].manifest_path, "资料/b.txt")
+
+    def test_build_fetch_plan_filters_include_paths_on_directory_boundary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            manifest = Path(tmp) / "files.jsonl"
+            records = [
+                {
+                    "path": "资料/数据结构/a.txt",
+                    "object_key": "objects/sha256/aa/aa/" + "a" * 64 + "/a.txt",
+                    "size": 10,
+                    "sha256": "a" * 64,
+                },
+                {
+                    "path": "资料/数据结构学/b.txt",
+                    "object_key": "objects/sha256/bb/bb/" + "b" * 64 + "/b.txt",
+                    "size": 20,
+                    "sha256": "b" * 64,
+                },
+                {
+                    "path": "课件/数据结构/c.txt",
+                    "object_key": "objects/sha256/cc/cc/" + "c" * 64 + "/c.txt",
+                    "size": 30,
+                    "sha256": "c" * 64,
+                },
+            ]
+            manifest.write_text(
+                "".join(json.dumps(record, ensure_ascii=False) + "\n" for record in records),
+                encoding="utf-8",
+            )
+
+            plan = build_fetch_plan(
+                manifest,
+                Path(tmp) / "downloads",
+                "ebookneo-r2-readonly",
+                "tyut-ebooks-collection-neo",
+                execute=False,
+                include_filters=("资料/数据结构",),
+            )
+
+        self.assertEqual(plan.total_records, 1)
+        self.assertEqual(plan.downloads, 1)
+        self.assertEqual(plan.total_bytes, 10)
+        self.assertEqual(plan.items[0].manifest_path, "资料/数据结构/a.txt")
+
     def test_execute_fetch_plan_downloads_and_verifies_sha256(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -230,6 +308,52 @@ class FetchObjectsTests(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Mode: DRY-RUN", result.stdout)
+
+    def test_script_path_cli_supports_include_filter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = root / "files.jsonl"
+            records = [
+                {
+                    "path": "资料/数据结构/a.txt",
+                    "object_key": "objects/sha256/" + "/".join(["ab", "cd", "a" * 64, "a.txt"]),
+                    "size": 12,
+                    "sha256": "a" * 64,
+                },
+                {
+                    "path": "课件/数据结构/b.txt",
+                    "object_key": "objects/sha256/" + "/".join(["ef", "12", "b" * 64, "b.txt"]),
+                    "size": 34,
+                    "sha256": "b" * 64,
+                },
+            ]
+            manifest.write_text(
+                "".join(json.dumps(record, ensure_ascii=False) + "\n" for record in records),
+                encoding="utf-8",
+            )
+
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "tools/fetch_objects.py",
+                    "--manifest",
+                    str(manifest),
+                    "--download-root",
+                    str(root / "downloads"),
+                    "--include",
+                    "资料/数据结构",
+                    "--sample",
+                    "2",
+                ],
+                cwd=Path(__file__).resolve().parents[1],
+                capture_output=True,
+                text=True,
+            )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Manifest records: 1", result.stdout)
+        self.assertIn("资料/数据结构/a.txt", result.stdout)
+        self.assertNotIn("课件/数据结构/b.txt", result.stdout)
 
 
 if __name__ == "__main__":

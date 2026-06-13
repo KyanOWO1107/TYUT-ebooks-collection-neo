@@ -148,6 +148,36 @@ python tools\fetch_objects.py `
   --sample 2
 ```
 
+部分下载可以按 manifest 中的原始路径筛选：
+
+- `--path '资料/数据结构/1_数据结构雨课堂题(1).pdf'`：只下载这个文件。
+- `--include '资料/数据结构'`：下载这个目录下的全部文件；匹配会停在目录边界，不会误选 `资料/数据结构学/...`。
+- `--path` 和 `--include` 都可以重复传入；筛选后的文件仍会恢复到原始目录结构。
+
+部分目录 dry-run 示例：
+
+```powershell
+python tools\fetch_objects.py `
+  --manifest manifests\files.jsonl `
+  --download-root downloads\selection `
+  --remote ebookneo-r2-readonly `
+  --bucket tyut-ebooks-collection-neo `
+  --include '资料/数据结构' `
+  --sample 3
+```
+
+单文件 dry-run 示例：
+
+```powershell
+python tools\fetch_objects.py `
+  --manifest manifests\files.jsonl `
+  --download-root downloads\selection `
+  --remote ebookneo-r2-readonly `
+  --bucket tyut-ebooks-collection-neo `
+  --path '资料/数据结构/1_数据结构雨课堂题(1).pdf' `
+  --sample 1
+```
+
 执行下载：
 
 ```powershell

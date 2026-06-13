@@ -55,18 +55,47 @@ def destination_path_for(download_root: Path, record: dict[str, Any]) -> Path:
     return download_root / relative
 
 
+def normalize_manifest_path(path: str) -> str:
+    return path.replace("\\", "/").strip("/")
+
+
+def path_matches_filters(
+    manifest_path: str,
+    path_filters: tuple[str, ...],
+    include_filters: tuple[str, ...],
+) -> bool:
+    if not path_filters and not include_filters:
+        return True
+
+    normalized_path = normalize_manifest_path(manifest_path)
+    exact_paths = {normalize_manifest_path(path) for path in path_filters}
+    if normalized_path in exact_paths:
+        return True
+
+    for include in include_filters:
+        normalized_include = normalize_manifest_path(include)
+        if normalized_path == normalized_include or normalized_path.startswith(f"{normalized_include}/"):
+            return True
+
+    return False
+
+
 def build_fetch_plan(
     manifest_path: Path,
     download_root: Path,
     remote: str,
     bucket: str,
     execute: bool,
+    path_filters: tuple[str, ...] = (),
+    include_filters: tuple[str, ...] = (),
 ) -> FetchPlan:
     records = load_manifest_records(manifest_path)
     items: list[FetchItem] = []
     zero_items: list[FetchItem] = []
 
     for record in records:
+        if not path_matches_filters(record["path"], path_filters, include_filters):
+            continue
         if record["size"] == 0:
             if record["sha256"] != EMPTY_SHA256:
                 raise ValueError(f"0-byte record has non-empty sha256: {record['path']}")
@@ -93,7 +122,7 @@ def build_fetch_plan(
         )
 
     return FetchPlan(
-        total_records=len(records),
+        total_records=len(items) + len(zero_items),
         downloads=len(items),
         zero_byte_files=len(zero_items),
         total_bytes=sum(item.size for item in items),
@@ -178,7 +207,8 @@ def print_plan(plan: FetchPlan, sample_count: int) -> None:
     if plan.items:
         print("Sample downloads:")
         for item in plan.items[:sample_count]:
-            print(f"- {item.sha256} {format_bytes(item.size)}")
+            print(f"- {item.manifest_path}")
+            print(f"  sha256: {item.sha256} {format_bytes(item.size)}")
             print(f"  from: {item.remote_path}")
             print(f"  to:   {item.destination_path}")
 
@@ -190,6 +220,18 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--remote", default="ebookneo-r2-readonly", help="rclone read-only remote name.")
     parser.add_argument("--bucket", default="tyut-ebooks-collection-neo", help="R2 bucket name.")
     parser.add_argument("--sample", type=int, default=5, help="Number of planned downloads to print.")
+    parser.add_argument(
+        "--path",
+        action="append",
+        default=[],
+        help="Download an exact manifest path. Repeat this option to select multiple files.",
+    )
+    parser.add_argument(
+        "--include",
+        action="append",
+        default=[],
+        help="Download files whose manifest paths are under this directory prefix. Repeat for multiple folders.",
+    )
     parser.add_argument("--execute", action="store_true", help="Actually download objects.")
     parser.add_argument(
         "--transfer-mode",
@@ -213,6 +255,8 @@ def main() -> int:
         args.remote,
         args.bucket,
         execute=args.execute,
+        path_filters=tuple(args.path),
+        include_filters=tuple(args.include),
     )
     print_plan(plan, args.sample)
     if args.execute:
