@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   defaultAppSettings,
   buildFolderSummaries,
+  buildVisibleFolderSummaries,
   clampDownloadJobs,
   filterRecords,
   formatBytes,
@@ -56,6 +57,17 @@ describe("manifest helpers", () => {
       { path: "资料/数据结构", label: "数据结构", files: 2, bytes: 3072, depth: 1 },
       { path: "课件", label: "课件", files: 1, bytes: 4096, depth: 0 },
       { path: "课件/大学物理", label: "大学物理", files: 1, bytes: 4096, depth: 1 },
+    ]);
+  });
+
+  it("only shows second-level folder summaries under expanded roots", () => {
+    const folders = buildFolderSummaries(records);
+
+    expect(buildVisibleFolderSummaries(folders, new Set()).map((folder) => folder.path)).toEqual(["资料", "课件"]);
+    expect(buildVisibleFolderSummaries(folders, new Set(["资料"])).map((folder) => folder.path)).toEqual([
+      "资料",
+      "资料/数据结构",
+      "课件",
     ]);
   });
 

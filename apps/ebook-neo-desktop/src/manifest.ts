@@ -93,6 +93,20 @@ export function buildFolderSummaries(records: ManifestRecord[]): FolderSummary[]
   return Array.from(byPath.values());
 }
 
+export function buildVisibleFolderSummaries(
+  folders: FolderSummary[],
+  expandedRoots: ReadonlySet<string>,
+): FolderSummary[] {
+  return folders.filter((folder) => {
+    if (folder.depth === 0) {
+      return true;
+    }
+
+    const root = folder.path.split("/")[0];
+    return expandedRoots.has(root);
+  });
+}
+
 export function filterRecords(records: ManifestRecord[], query: string): ManifestRecord[] {
   const normalizedQuery = query.trim().toLocaleLowerCase();
   if (!normalizedQuery) {

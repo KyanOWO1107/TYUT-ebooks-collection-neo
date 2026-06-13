@@ -1,10 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
-import { Download, Folder, Moon, RefreshCw, Save, Search, Sun, UploadCloud } from "lucide-react";
+import { ChevronRight, Download, Folder, Moon, RefreshCw, Save, Search, Sun, UploadCloud } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import "./App.css";
 import {
   defaultAppSettings,
   buildFolderSummaries,
+  buildVisibleFolderSummaries,
   clampDownloadJobs,
   filterRecords,
   formatBytes,
@@ -30,6 +31,7 @@ function App() {
   const [query, setQuery] = useState("");
   const [selectedPaths, setSelectedPaths] = useState<Set<string>>(new Set());
   const [activeFolder, setActiveFolder] = useState<string | null>(null);
+  const [expandedRoots, setExpandedRoots] = useState<Set<string>>(new Set());
   const [status, setStatus] = useState("正在加载 manifest...");
   const [isLoading, setIsLoading] = useState(true);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -109,6 +111,7 @@ function App() {
   }, []);
 
   const folders = useMemo(() => buildFolderSummaries(records), [records]);
+  const visibleFolders = useMemo(() => buildVisibleFolderSummaries(folders, expandedRoots), [expandedRoots, folders]);
   const summary = useMemo(() => summarizeRecords(records), [records]);
   const visibleRecords = useMemo(() => {
     const folderRecords = activeFolder
@@ -146,6 +149,18 @@ function App() {
 
   function clearSelection() {
     setSelectedPaths(new Set());
+  }
+
+  function toggleRoot(path: string) {
+    setExpandedRoots((current) => {
+      const next = new Set(current);
+      if (next.has(path)) {
+        next.delete(path);
+      } else {
+        next.add(path);
+      }
+      return next;
+    });
   }
 
   async function downloadSelected() {
@@ -207,19 +222,41 @@ function App() {
         </button>
 
         <div className="folder-list">
-          {folders.map((folder) => (
-            <button
-              className="folder-button"
+          {visibleFolders.map((folder) => (
+            <div
+              className="folder-row"
               key={folder.path}
-              onClick={() => setActiveFolder(folder.path)}
               data-active={activeFolder === folder.path}
               data-depth={folder.depth}
-              title={folder.path}
+              data-expanded={folder.depth === 0 ? expandedRoots.has(folder.path) : undefined}
             >
-              <Folder size={18} />
-              <span>{folder.label}</span>
-              <strong>{folder.files.toLocaleString()}</strong>
-            </button>
+              {folder.depth === 0 ? (
+                <button
+                  className="folder-disclosure"
+                  type="button"
+                  onClick={() => toggleRoot(folder.path)}
+                  title={expandedRoots.has(folder.path) ? "折叠目录" : "展开目录"}
+                  aria-label={`${expandedRoots.has(folder.path) ? "折叠" : "展开"}${folder.label}`}
+                >
+                  <ChevronRight
+                    size={15}
+                  />
+                </button>
+              ) : (
+                <span className="folder-disclosure" aria-hidden="true">
+                  <Folder size={16} />
+                </span>
+              )}
+              <button
+                className="folder-button"
+                type="button"
+                onClick={() => setActiveFolder(folder.path)}
+                title={folder.path}
+              >
+                <span>{folder.label}</span>
+                <strong>{folder.files.toLocaleString()}</strong>
+              </button>
+            </div>
           ))}
         </div>
       </aside>
