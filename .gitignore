@@ -47,9 +47,13 @@ rclone.conf
 !apps/
 !apps/ebook-neo-desktop/
 !apps/ebook-neo-desktop/app-icon.png
+!apps/ebook-neo-desktop/public/
+!apps/ebook-neo-desktop/public/favicon.png
 !apps/ebook-neo-desktop/src-tauri/
 !apps/ebook-neo-desktop/src-tauri/icons/
 !apps/ebook-neo-desktop/src-tauri/icons/*.png
+apps/ebook-neo-desktop/src-tauri/icons/android/
+apps/ebook-neo-desktop/src-tauri/icons/ios/
 
 # OS/editor noise
 .DS_Store

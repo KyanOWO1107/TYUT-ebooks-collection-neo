@@ -8,8 +8,10 @@
 - 按根目录浏览资料统计。
 - 搜索、勾选单个文件或当前列表。
 - 调用仓库已有的 `tools/fetch_objects.py` 从 Cloudflare R2 只读 remote 下载。
+- 保存下载目录、Python、rclone、R2 remote/bucket、下载并发数和亮/暗主题设置。
+- 通过 `git pull --ff-only` 从 GitHub 更新资源表，然后重新加载 manifest。
 
-当前版本不包含上传、更新 manifest、账号管理或公开下载功能。
+当前版本不包含上传、账号管理或公开下载功能。上传和 manifest 生成仍由维护者在本地命令行完成，并通过 Git/GitHub 推送。
 
 ## 前置条件
 
@@ -28,6 +30,8 @@ python: python
 rclone: rclone
 remote: ebookneo-r2-readonly
 bucket: tyut-ebooks-collection-neo
+jobs: 4
+theme: light
 ```
 
 如果 Windows 上 `rclone` 没有进入 PATH，可以在应用右侧设置里填完整路径，例如：
@@ -73,14 +77,25 @@ $env:CARGO_BUILD_JOBS='1'; cargo check
 点击“开始下载”后，应用会在仓库根目录执行等价命令：
 
 ```bash
-python tools/fetch_objects.py --manifest manifests/files.jsonl --download-root downloads/gui --remote ebookneo-r2-readonly --bucket tyut-ebooks-collection-neo --execute --transfer-mode cat --rclone rclone --path <manifest-path>
+python tools/fetch_objects.py --manifest manifests/files.jsonl --download-root downloads/gui --remote ebookneo-r2-readonly --bucket tyut-ebooks-collection-neo --execute --transfer-mode cat --rclone rclone --jobs 4 --path <manifest-path>
 ```
 
-下载工具会按 manifest 中的 `sha256` 校验文件。再次下载同一文件时，本地已有且校验正确的文件会被跳过，不会重复占用额外空间。
+下载工具会按 manifest 中的 `sha256` 校验文件。再次下载同一文件时，会写入同一个目标路径并重新校验，不会在旁边生成重复副本。
+
+`并发`设置会传给 `--jobs`。默认值是 4，网络或机器压力较大时可以调低到 1 或 2。
+
+## 更新资源表
+
+点击“更新资源表”后，应用会在 `TYUT-ebooks-collection-neo` 仓库根目录运行：
+
+```bash
+git pull --ff-only
+```
+
+如果本地有未提交修改、分支无法快进或发生冲突，Git 会正常失败，应用会展示 stdout/stderr，不会自动覆盖本地文件。
 
 ## 已知边界
 
-- 下载设置暂不持久化，重启应用后回到默认值。
-- 下载过程当前是同步执行，命令完成后展示 stdout/stderr。
+- 下载过程当前由 GUI 等待命令完成后展示 stdout/stderr；下载工具内部可以按 `--jobs` 并发执行。
 - 选择粒度目前是文件和当前可见列表，后续可以扩展为目录级队列。
-- 更新 R2 对象和 manifest 仍使用命令行工具，暂不放入 GUI。
+- 更新 R2 对象和生成 manifest 仍使用命令行工具，暂不放入 GUI。

@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  defaultAppSettings,
   buildFolderSummaries,
+  clampDownloadJobs,
   filterRecords,
   formatBytes,
+  mergeAppSettings,
+  themeAttribute,
   summarizeRecords,
   type ManifestRecord,
 } from "./manifest";
@@ -62,5 +66,31 @@ describe("manifest helpers", () => {
   it("formats bytes for compact UI display", () => {
     expect(formatBytes(1024)).toBe("1.000 KiB");
     expect(formatBytes(4096 * 1024)).toBe("4.000 MiB");
+  });
+
+  it("merges saved app settings with defaults", () => {
+    expect(
+      mergeAppSettings({
+        downloadRoot: "D:/TYUT",
+        downloadJobs: 8,
+        theme: "dark",
+      }),
+    ).toEqual({
+      ...defaultAppSettings,
+      downloadRoot: "D:/TYUT",
+      downloadJobs: 8,
+      theme: "dark",
+    });
+  });
+
+  it("guards theme values for DOM attributes", () => {
+    expect(themeAttribute("dark")).toBe("dark");
+    expect(themeAttribute("blue")).toBe("light");
+  });
+
+  it("clamps download jobs to the supported GUI range", () => {
+    expect(clampDownloadJobs(0)).toBe(1);
+    expect(clampDownloadJobs(8)).toBe(8);
+    expect(clampDownloadJobs(99)).toBe(16);
   });
 });

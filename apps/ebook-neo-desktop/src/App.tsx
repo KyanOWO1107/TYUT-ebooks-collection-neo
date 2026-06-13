@@ -1,12 +1,17 @@
 import { invoke } from "@tauri-apps/api/core";
-import { Download, Folder, RefreshCw, Search } from "lucide-react";
+import { Download, Folder, Moon, RefreshCw, Save, Search, Sun, UploadCloud } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import "./App.css";
 import {
+  defaultAppSettings,
   buildFolderSummaries,
+  clampDownloadJobs,
   filterRecords,
   formatBytes,
+  mergeAppSettings,
   summarizeRecords,
+  themeAttribute,
+  type AppSettings,
   type ManifestRecord,
 } from "./manifest";
 
@@ -15,12 +20,9 @@ type DownloadResult = {
   stderr: string;
 };
 
-const defaultDownloadSettings = {
-  downloadRoot: "downloads/gui",
-  pythonCommand: "python",
-  rclonePath: "rclone",
-  remote: "ebookneo-r2-readonly",
-  bucket: "tyut-ebooks-collection-neo",
+type CommandResult = {
+  stdout: string;
+  stderr: string;
 };
 
 function App() {
@@ -31,8 +33,10 @@ function App() {
   const [status, setStatus] = useState("正在加载 manifest...");
   const [isLoading, setIsLoading] = useState(true);
   const [isDownloading, setIsDownloading] = useState(false);
+  const [isUpdatingManifest, setIsUpdatingManifest] = useState(false);
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [downloadLog, setDownloadLog] = useState("等待选择...");
-  const [downloadSettings, setDownloadSettings] = useState(defaultDownloadSettings);
+  const [downloadSettings, setDownloadSettings] = useState<AppSettings>(defaultAppSettings);
 
   async function loadManifest() {
     setIsLoading(true);
@@ -48,7 +52,59 @@ function App() {
     }
   }
 
+  async function loadSettings() {
+    try {
+      const settings = await invoke<Partial<AppSettings>>("load_settings");
+      setDownloadSettings(mergeAppSettings(settings));
+    } catch (error) {
+      setStatus(`设置加载失败：${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  async function saveCurrentSettings(settings = downloadSettings) {
+    setIsSavingSettings(true);
+    try {
+      const saved = await invoke<AppSettings>("save_settings", { settings });
+      setDownloadSettings(mergeAppSettings(saved));
+      setStatus("设置已保存");
+    } catch (error) {
+      setStatus(`设置保存失败：${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      setIsSavingSettings(false);
+    }
+  }
+
+  async function toggleTheme() {
+    const nextSettings: AppSettings = {
+      ...downloadSettings,
+      theme: downloadSettings.theme === "dark" ? "light" : "dark",
+    };
+    setDownloadSettings(nextSettings);
+    await saveCurrentSettings(nextSettings);
+  }
+
+  async function updateManifestFromGit() {
+    if (isUpdatingManifest) {
+      return;
+    }
+    setIsUpdatingManifest(true);
+    setStatus("正在从 GitHub 更新资源表...");
+    try {
+      const result = await invoke<CommandResult>("update_manifest_from_git");
+      const output = [result.stdout.trim(), result.stderr.trim()].filter(Boolean).join("\n\n");
+      setDownloadLog(output || "资源表已更新。");
+      await loadManifest();
+      setStatus("资源表已更新并重新加载");
+    } catch (error) {
+      setDownloadLog(error instanceof Error ? error.message : String(error));
+      setStatus("资源表更新失败");
+    } finally {
+      setIsUpdatingManifest(false);
+    }
+  }
+
   useEffect(() => {
+    loadSettings();
     loadManifest();
   }, []);
 
@@ -104,7 +160,12 @@ function App() {
       const result = await invoke<DownloadResult>("download_selected", {
         request: {
           paths: selectedRecords.map((record) => record.path),
-          ...downloadSettings,
+          downloadRoot: downloadSettings.downloadRoot,
+          pythonCommand: downloadSettings.pythonCommand,
+          rclonePath: downloadSettings.rclonePath,
+          remote: downloadSettings.remote,
+          bucket: downloadSettings.bucket,
+          downloadJobs: downloadSettings.downloadJobs,
         },
       });
       const output = [result.stdout.trim(), result.stderr.trim()].filter(Boolean).join("\n\n");
@@ -120,14 +181,14 @@ function App() {
 
   const commandPreview =
     selectedRecords.length === 1
-      ? `${downloadSettings.pythonCommand} tools\\fetch_objects.py --manifest manifests\\files.jsonl --download-root ${downloadSettings.downloadRoot} --path '${selectedRecords[0].path}' --execute --transfer-mode cat`
+      ? `${downloadSettings.pythonCommand} tools\\fetch_objects.py --manifest manifests\\files.jsonl --download-root ${downloadSettings.downloadRoot} --path '${selectedRecords[0].path}' --execute --transfer-mode cat --jobs ${downloadSettings.downloadJobs}`
       : `${downloadSettings.pythonCommand} tools\\fetch_objects.py --manifest manifests\\files.jsonl --download-root ${downloadSettings.downloadRoot} ${selectedRecords
           .slice(0, 3)
           .map((record) => `--path '${record.path}'`)
-          .join(" ")}${selectedRecords.length > 3 ? " ..." : ""} --execute --transfer-mode cat`;
+          .join(" ")}${selectedRecords.length > 3 ? " ..." : ""} --execute --transfer-mode cat --jobs ${downloadSettings.downloadJobs}`;
 
   return (
-    <main className="app-shell">
+    <main className="app-shell" data-theme={themeAttribute(downloadSettings.theme)}>
       <aside className="sidebar" aria-label="资料分类">
         <div className="brand">
           <div className="brand-mark">EN</div>
@@ -170,6 +231,25 @@ function App() {
               placeholder="搜索路径、文件名或扩展名"
             />
           </div>
+          <button
+            className="text-button"
+            type="button"
+            onClick={updateManifestFromGit}
+            disabled={isUpdatingManifest || isLoading}
+            title="从 GitHub 拉取最新资源表"
+          >
+            <UploadCloud size={18} />
+            <span>{isUpdatingManifest ? "更新中" : "更新资源表"}</span>
+          </button>
+          <button
+            className="icon-button"
+            type="button"
+            onClick={toggleTheme}
+            disabled={isSavingSettings}
+            title={downloadSettings.theme === "dark" ? "切换到亮色" : "切换到暗色"}
+          >
+            {downloadSettings.theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
           <button className="icon-button" type="button" onClick={loadManifest} disabled={isLoading} title="重新加载">
             <RefreshCw size={18} />
           </button>
@@ -287,7 +367,40 @@ function App() {
                   }
                 />
               </label>
+              <label>
+                <span>Bucket</span>
+                <input
+                  value={downloadSettings.bucket}
+                  onChange={(event) =>
+                    setDownloadSettings((settings) => ({ ...settings, bucket: event.currentTarget.value }))
+                  }
+                />
+              </label>
+              <label>
+                <span>并发</span>
+                <input
+                  min={1}
+                  max={16}
+                  type="number"
+                  value={downloadSettings.downloadJobs}
+                  onChange={(event) =>
+                    setDownloadSettings((settings) => ({
+                      ...settings,
+                      downloadJobs: clampDownloadJobs(Number(event.currentTarget.value)),
+                    }))
+                  }
+                />
+              </label>
             </div>
+            <button
+              className="secondary-action"
+              type="button"
+              onClick={() => saveCurrentSettings()}
+              disabled={isSavingSettings}
+            >
+              <Save size={16} />
+              {isSavingSettings ? "保存中" : "保存设置"}
+            </button>
             <pre className="command-preview">{selectedRecords.length > 0 ? downloadLog : "等待选择..."}</pre>
             <button
               className="primary-action"

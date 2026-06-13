@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use tauri::{AppHandle, Manager};
 
 #[derive(Debug, Deserialize)]
 struct RawManifestRecord {
@@ -83,6 +84,7 @@ pub struct DownloadRequest {
     pub rclone_path: String,
     pub remote: String,
     pub bucket: String,
+    pub download_jobs: u16,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -90,6 +92,113 @@ pub struct DownloadRequest {
 pub struct DownloadResult {
     pub stdout: String,
     pub stderr: String,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct AppSettings {
+    pub download_root: String,
+    pub python_command: String,
+    pub rclone_path: String,
+    pub remote: String,
+    pub bucket: String,
+    pub download_jobs: u16,
+    pub theme: String,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            download_root: "downloads/gui".to_string(),
+            python_command: "python".to_string(),
+            rclone_path: "rclone".to_string(),
+            remote: "ebookneo-r2-readonly".to_string(),
+            bucket: "tyut-ebooks-collection-neo".to_string(),
+            download_jobs: 4,
+            theme: "light".to_string(),
+        }
+    }
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommandResult {
+    pub stdout: String,
+    pub stderr: String,
+}
+
+fn default_settings() -> AppSettings {
+    AppSettings::default()
+}
+
+fn validate_settings(settings: &AppSettings) -> Result<(), String> {
+    if settings.download_root.trim().is_empty() {
+        return Err("Download directory is required".to_string());
+    }
+    if settings.python_command.trim().is_empty() {
+        return Err("Python command is required".to_string());
+    }
+    if settings.rclone_path.trim().is_empty() {
+        return Err("rclone path is required".to_string());
+    }
+    if settings.remote.trim().is_empty() {
+        return Err("R2 remote is required".to_string());
+    }
+    if settings.bucket.trim().is_empty() {
+        return Err("R2 bucket is required".to_string());
+    }
+    if settings.download_jobs == 0 {
+        return Err("Download jobs must be at least 1".to_string());
+    }
+    if settings.download_jobs > 16 {
+        return Err("Download jobs must be between 1 and 16".to_string());
+    }
+    if settings.theme != "light" && settings.theme != "dark" {
+        return Err("Theme must be light or dark".to_string());
+    }
+    Ok(())
+}
+
+fn settings_path(app: &AppHandle) -> Result<PathBuf, String> {
+    let config_dir = app
+        .path()
+        .app_config_dir()
+        .map_err(|error| format!("Failed to resolve app config directory: {}", error))?;
+    Ok(config_dir.join("settings.json"))
+}
+
+fn load_settings_from_path(path: &Path) -> Result<AppSettings, String> {
+    if !path.is_file() {
+        return Ok(default_settings());
+    }
+    let contents =
+        fs::read_to_string(path).map_err(|error| format!("Failed to read {}: {}", path.display(), error))?;
+    let settings: AppSettings = serde_json::from_str(&contents)
+        .map_err(|error| format!("Invalid settings JSON in {}: {}", path.display(), error))?;
+    validate_settings(&settings)?;
+    Ok(settings)
+}
+
+fn save_settings_to_path(path: &Path, settings: &AppSettings) -> Result<(), String> {
+    validate_settings(settings)?;
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(|error| format!("Failed to create {}: {}", parent.display(), error))?;
+    }
+    let contents = serde_json::to_string_pretty(settings).map_err(|error| error.to_string())?;
+    fs::write(path, contents).map_err(|error| format!("Failed to write {}: {}", path.display(), error))
+}
+
+#[tauri::command]
+pub fn load_settings(app: AppHandle) -> Result<AppSettings, String> {
+    let path = settings_path(&app)?;
+    load_settings_from_path(&path)
+}
+
+#[tauri::command]
+pub fn save_settings(app: AppHandle, settings: AppSettings) -> Result<AppSettings, String> {
+    let path = settings_path(&app)?;
+    save_settings_to_path(&path, &settings)?;
+    Ok(settings)
 }
 
 fn neo_root() -> Result<PathBuf, String> {
@@ -118,6 +227,12 @@ fn build_fetch_command_args(request: &DownloadRequest) -> Result<Vec<String>, St
     if request.rclone_path.trim().is_empty() {
         return Err("rclone path is required".to_string());
     }
+    if request.download_jobs == 0 {
+        return Err("Download jobs must be at least 1".to_string());
+    }
+    if request.download_jobs > 16 {
+        return Err("Download jobs must be between 1 and 16".to_string());
+    }
 
     let mut args = vec![
         "tools/fetch_objects.py".to_string(),
@@ -134,6 +249,8 @@ fn build_fetch_command_args(request: &DownloadRequest) -> Result<Vec<String>, St
         "cat".to_string(),
         "--rclone".to_string(),
         request.rclone_path.clone(),
+        "--jobs".to_string(),
+        request.download_jobs.to_string(),
     ];
 
     for path in &request.paths {
@@ -142,6 +259,34 @@ fn build_fetch_command_args(request: &DownloadRequest) -> Result<Vec<String>, St
     }
 
     Ok(args)
+}
+
+fn git_update_command_args() -> Vec<&'static str> {
+    vec!["pull", "--ff-only"]
+}
+
+#[tauri::command]
+pub fn update_manifest_from_git() -> Result<CommandResult, String> {
+    let root = neo_root()?;
+    let output = Command::new("git")
+        .args(git_update_command_args())
+        .current_dir(root)
+        .output()
+        .map_err(|error| format!("Failed to start git update command: {}", error))?;
+
+    let result = CommandResult {
+        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+    };
+
+    if output.status.success() {
+        Ok(result)
+    } else {
+        Err(format!(
+            "Git update failed with status {}.\n{}\n{}",
+            output.status, result.stdout, result.stderr
+        ))
+    }
 }
 
 #[tauri::command]
@@ -196,6 +341,7 @@ mod tests {
             rclone_path: "rclone".to_string(),
             remote: "ebookneo-r2-readonly".to_string(),
             bucket: "tyut-ebooks-collection-neo".to_string(),
+            download_jobs: 4,
         };
 
         let args = build_fetch_command_args(&request).expect("args should build");
@@ -217,6 +363,8 @@ mod tests {
                 "cat",
                 "--rclone",
                 "rclone",
+                "--jobs",
+                "4",
                 "--path",
                 "资料/a.pdf",
                 "--path",
@@ -234,10 +382,90 @@ mod tests {
             rclone_path: "rclone".to_string(),
             remote: "ebookneo-r2-readonly".to_string(),
             bucket: "tyut-ebooks-collection-neo".to_string(),
+            download_jobs: 4,
         };
 
         let error = build_fetch_command_args(&request).expect_err("empty selection should fail");
 
         assert_eq!(error, "Select at least one file before downloading");
+    }
+
+    #[test]
+    fn rejects_download_jobs_above_limit() {
+        let request = DownloadRequest {
+            paths: vec!["资料/a.pdf".to_string()],
+            download_root: "downloads/gui".to_string(),
+            python_command: "python".to_string(),
+            rclone_path: "rclone".to_string(),
+            remote: "ebookneo-r2-readonly".to_string(),
+            bucket: "tyut-ebooks-collection-neo".to_string(),
+            download_jobs: 17,
+        };
+
+        let error = build_fetch_command_args(&request).expect_err("too many jobs should fail");
+
+        assert_eq!(error, "Download jobs must be between 1 and 16");
+    }
+
+    #[test]
+    fn default_settings_include_download_jobs_and_light_theme() {
+        let settings = default_settings();
+
+        assert_eq!(settings.download_root, "downloads/gui");
+        assert_eq!(settings.python_command, "python");
+        assert_eq!(settings.rclone_path, "rclone");
+        assert_eq!(settings.remote, "ebookneo-r2-readonly");
+        assert_eq!(settings.bucket, "tyut-ebooks-collection-neo");
+        assert_eq!(settings.download_jobs, 4);
+        assert_eq!(settings.theme, "light");
+    }
+
+    #[test]
+    fn settings_roundtrip_through_json_file() {
+        let temp_dir = std::env::temp_dir().join(format!(
+            "ebook-neo-settings-test-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("time should be valid")
+                .as_nanos()
+        ));
+        fs::create_dir_all(&temp_dir).expect("temp dir should be created");
+        let settings_path = temp_dir.join("settings.json");
+        let settings = AppSettings {
+            download_root: "E:/Downloads/TYUT".to_string(),
+            python_command: "python3".to_string(),
+            rclone_path: "E:/Tools/rclone.exe".to_string(),
+            remote: "ebookneo-r2-readonly".to_string(),
+            bucket: "tyut-ebooks-collection-neo".to_string(),
+            download_jobs: 6,
+            theme: "dark".to_string(),
+        };
+
+        save_settings_to_path(&settings_path, &settings).expect("settings should save");
+        let loaded = load_settings_from_path(&settings_path).expect("settings should load");
+
+        assert_eq!(loaded, settings);
+        fs::remove_dir_all(&temp_dir).expect("temp dir should be removed");
+    }
+
+    #[test]
+    fn missing_settings_file_loads_defaults() {
+        let temp_dir = std::env::temp_dir().join(format!(
+            "ebook-neo-missing-settings-test-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .expect("time should be valid")
+                .as_nanos()
+        ));
+        let settings_path = temp_dir.join("settings.json");
+
+        let loaded = load_settings_from_path(&settings_path).expect("defaults should load");
+
+        assert_eq!(loaded, default_settings());
+    }
+
+    #[test]
+    fn builds_git_update_command_args() {
+        assert_eq!(git_update_command_args(), vec!["pull", "--ff-only"]);
     }
 }

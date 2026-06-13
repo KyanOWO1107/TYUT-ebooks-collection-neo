@@ -20,6 +20,48 @@ export type FolderSummary = {
   bytes: number;
 };
 
+export type ThemeMode = "light" | "dark";
+
+export type AppSettings = {
+  downloadRoot: string;
+  pythonCommand: string;
+  rclonePath: string;
+  remote: string;
+  bucket: string;
+  downloadJobs: number;
+  theme: ThemeMode;
+};
+
+export const defaultAppSettings: AppSettings = {
+  downloadRoot: "downloads/gui",
+  pythonCommand: "python",
+  rclonePath: "rclone",
+  remote: "ebookneo-r2-readonly",
+  bucket: "tyut-ebooks-collection-neo",
+  downloadJobs: 4,
+  theme: "light",
+};
+
+export function themeAttribute(theme: string): ThemeMode {
+  return theme === "dark" ? "dark" : "light";
+}
+
+export function clampDownloadJobs(jobs: number): number {
+  if (!Number.isFinite(jobs)) {
+    return defaultAppSettings.downloadJobs;
+  }
+  return Math.min(16, Math.max(1, Math.trunc(jobs)));
+}
+
+export function mergeAppSettings(settings: Partial<AppSettings>): AppSettings {
+  return {
+    ...defaultAppSettings,
+    ...settings,
+    downloadJobs: clampDownloadJobs(settings.downloadJobs ?? defaultAppSettings.downloadJobs),
+    theme: themeAttribute(settings.theme ?? defaultAppSettings.theme),
+  };
+}
+
 export function summarizeRecords(records: ManifestRecord[]): CollectionSummary {
   const roots = new Set(records.map((record) => record.path.split("/")[0]).filter(Boolean));
   return {

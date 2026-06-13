@@ -3,6 +3,8 @@ import json
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from pathlib import Path
 
@@ -247,6 +249,66 @@ class FetchObjectsTests(unittest.TestCase):
             ],
         )
 
+    def test_execute_fetch_plan_limits_parallel_download_jobs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            download_root = root / "downloads"
+            records = []
+            remote_contents = {}
+            for index in range(3):
+                content = f"download {index}".encode("utf-8")
+                digest = hashlib.sha256(content).hexdigest()
+                object_key = f"objects/sha256/{digest[:2]}/{digest[2:4]}/{digest}/sample-{index}.txt"
+                remote_path = f"ebookneo-r2-readonly:tyut-ebooks-collection-neo/{object_key}"
+                records.append(
+                    {
+                        "path": f"资料/sample-{index}.txt",
+                        "object_key": object_key,
+                        "size": len(content),
+                        "sha256": digest,
+                    }
+                )
+                remote_contents[remote_path] = content
+            manifest = root / "files.jsonl"
+            manifest.write_text(
+                "".join(json.dumps(record, ensure_ascii=False) + "\n" for record in records),
+                encoding="utf-8",
+            )
+            plan = build_fetch_plan(
+                manifest,
+                download_root,
+                "ebookneo-r2-readonly",
+                "tyut-ebooks-collection-neo",
+                execute=True,
+            )
+            lock = threading.Lock()
+            first_pair_started = threading.Event()
+            active = 0
+            started = 0
+            max_active = 0
+
+            def runner(command: list[str]) -> None:
+                nonlocal active, started, max_active
+                with lock:
+                    active += 1
+                    started += 1
+                    max_active = max(max_active, active)
+                    if started == 2:
+                        first_pair_started.set()
+                    wait_for_pair = started <= 2
+                if wait_for_pair:
+                    first_pair_started.wait(timeout=1)
+                time.sleep(0.03)
+                Path(command[3]).write_bytes(remote_contents[command[2]])
+                with lock:
+                    active -= 1
+
+            result = execute_fetch_plan(plan, runner, rclone_exe="rclone", jobs=2)
+
+        self.assertEqual(result.downloaded, 3)
+        self.assertEqual(result.verified, 3)
+        self.assertEqual(max_active, 2)
+
     def test_execute_fetch_plan_creates_zero_byte_files_without_remote_copy(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -298,6 +360,8 @@ class FetchObjectsTests(unittest.TestCase):
                     str(manifest),
                     "--download-root",
                     str(root / "downloads"),
+                    "--jobs",
+                    "3",
                     "--sample",
                     "1",
                 ],

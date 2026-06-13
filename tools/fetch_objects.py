@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -164,12 +165,14 @@ def execute_fetch_plan(
     runner,
     rclone_exe: str,
     transfer_mode: str = "copyto",
+    jobs: int = 1,
 ) -> FetchResult:
     if transfer_mode not in {"copyto", "cat"}:
         raise ValueError(f"Unsupported transfer mode: {transfer_mode}")
-    downloaded = 0
-    verified = 0
-    for item in plan.items:
+    if jobs < 1:
+        raise ValueError(f"jobs must be at least 1, got {jobs}")
+
+    def download_item(item: FetchItem) -> None:
         destination = Path(item.destination_path)
         destination.parent.mkdir(parents=True, exist_ok=True)
         if transfer_mode == "copyto":
@@ -177,9 +180,14 @@ def execute_fetch_plan(
         else:
             with destination.open("wb") as handle:
                 runner([rclone_exe, "cat", item.remote_path], handle)
-        downloaded += 1
         verify_download(destination, item.size, item.sha256, item.manifest_path)
-        verified += 1
+
+    if jobs == 1:
+        for item in plan.items:
+            download_item(item)
+    else:
+        with ThreadPoolExecutor(max_workers=jobs) as executor:
+            list(executor.map(download_item, plan.items))
 
     zero_byte_files = 0
     for item in _zero_byte_items_from_plan(plan):
@@ -188,9 +196,12 @@ def execute_fetch_plan(
         destination.write_bytes(b"")
         verify_download(destination, 0, EMPTY_SHA256, item.manifest_path)
         zero_byte_files += 1
-        verified += 1
 
-    return FetchResult(downloaded=downloaded, zero_byte_files=zero_byte_files, verified=verified)
+    return FetchResult(
+        downloaded=len(plan.items),
+        zero_byte_files=zero_byte_files,
+        verified=len(plan.items) + zero_byte_files,
+    )
 
 
 def _zero_byte_items_from_plan(plan: FetchPlan) -> tuple[FetchItem, ...]:
@@ -234,6 +245,12 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--execute", action="store_true", help="Actually download objects.")
     parser.add_argument(
+        "--jobs",
+        type=int,
+        default=1,
+        help="Number of downloads to run concurrently. Default keeps the original serial behavior.",
+    )
+    parser.add_argument(
         "--transfer-mode",
         choices=("copyto", "cat"),
         default="copyto",
@@ -261,7 +278,7 @@ def main() -> int:
     print_plan(plan, args.sample)
     if args.execute:
         runner = run_command if args.transfer_mode == "copyto" else run_command_to_stdout
-        result = execute_fetch_plan(plan, runner, args.rclone, transfer_mode=args.transfer_mode)
+        result = execute_fetch_plan(plan, runner, args.rclone, transfer_mode=args.transfer_mode, jobs=args.jobs)
         print(f"Downloaded objects: {result.downloaded}")
         print(f"0-byte local files: {result.zero_byte_files}")
         print(f"Verified files: {result.verified}")
