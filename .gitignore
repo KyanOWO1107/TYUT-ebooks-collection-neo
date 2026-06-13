@@ -15,6 +15,7 @@ rclone.conf
 /data/
 /objects/
 /neoproject/
+/.agent/
 
 # Do not commit resource binaries to this index repository
 *.pdf
@@ -41,6 +42,14 @@ rclone.conf
 *.avi
 *.exe
 *.msi
+
+# Tauri desktop app assets are small application resources, not collection content
+!apps/
+!apps/ebook-neo-desktop/
+!apps/ebook-neo-desktop/app-icon.png
+!apps/ebook-neo-desktop/src-tauri/
+!apps/ebook-neo-desktop/src-tauri/icons/
+!apps/ebook-neo-desktop/src-tauri/icons/*.png
 
 # OS/editor noise
 .DS_Store

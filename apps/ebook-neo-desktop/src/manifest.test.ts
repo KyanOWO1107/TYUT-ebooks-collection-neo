@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildFolderSummaries,
+  filterRecords,
+  formatBytes,
+  summarizeRecords,
+  type ManifestRecord,
+} from "./manifest";
+
+const records: ManifestRecord[] = [
+  {
+    path: "资料/数据结构/a.pdf",
+    objectKey: "objects/sha256/aa/a.pdf",
+    sha256: "a".repeat(64),
+    size: 1024,
+    storage: "r2",
+    updatedAt: "2026-06-12",
+    visibility: "private",
+  },
+  {
+    path: "资料/数据结构/实验/b.docx",
+    objectKey: "objects/sha256/bb/b.docx",
+    sha256: "b".repeat(64),
+    size: 2048,
+    storage: "r2",
+    updatedAt: "2026-06-12",
+    visibility: "private",
+  },
+  {
+    path: "课件/大学物理/c.pptx",
+    objectKey: "objects/sha256/cc/c.pptx",
+    sha256: "c".repeat(64),
+    size: 4096,
+    storage: "r2",
+    updatedAt: "2026-06-12",
+    visibility: "private",
+  },
+];
+
+describe("manifest helpers", () => {
+  it("summarizes file count, bytes, and roots", () => {
+    expect(summarizeRecords(records)).toEqual({
+      files: 3,
+      bytes: 7168,
+      roots: 2,
+    });
+  });
+
+  it("builds top-level folder summaries", () => {
+    expect(buildFolderSummaries(records)).toEqual([
+      { path: "资料", files: 2, bytes: 3072 },
+      { path: "课件", files: 1, bytes: 4096 },
+    ]);
+  });
+
+  it("filters records by case-insensitive path text", () => {
+    expect(filterRecords(records, "DOCX").map((record) => record.path)).toEqual([
+      "资料/数据结构/实验/b.docx",
+    ]);
+  });
+
+  it("formats bytes for compact UI display", () => {
+    expect(formatBytes(1024)).toBe("1.000 KiB");
+    expect(formatBytes(4096 * 1024)).toBe("4.000 MiB");
+  });
+});

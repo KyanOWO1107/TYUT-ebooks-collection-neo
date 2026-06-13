@@ -63,3 +63,9 @@
 - 当前快照资料对象已上传到 R2，并记录迁移报告：`docs/migration-report-2026-06-12.md`。
 
 当前 R2 基线为 10,064 个对象，19,740,368,879 B / 18.385 GiB。`manifests/files.jsonl` 是这次当前快照迁移的正式索引基线。
+
+## 桌面客户端
+
+跨平台 GUI MVP 位于 `apps/ebook-neo-desktop`，使用 Tauri v2 + React + TypeScript。
+
+它目前负责读取 `manifests/files.jsonl`、浏览和搜索资料、勾选文件，并通过只读 R2 remote 调用 `tools/fetch_objects.py` 下载选中的资料。运行和配置说明见 `apps/ebook-neo-desktop/README.md`。
