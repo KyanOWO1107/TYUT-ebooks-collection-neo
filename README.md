@@ -7,7 +7,7 @@
 - Git 只保存元数据、清单、说明文档和工具脚本。
 - PDF、ZIP、PPT、图片、音频、视频、DOC 等资料本体不进入 Git。
 - 资料本体存放在 Cloudflare R2 的私有 Bucket 中。
-- 协作者通过受控凭据或后续脚本按需下载资料。
+- 协作者通过受控只读凭据和独立 GUI 按需下载资料。
 - 旧仓库在迁移完成前保持只读参考，不直接删除或改写。
 - 初始迁移只基于旧仓库当前资料快照，不追溯历史 commit 中已删除或已改掉的旧文件。
 
@@ -66,9 +66,11 @@
 
 ## 桌面客户端
 
-跨平台 GUI 已迁出为独立仓库 `TYUT-ebooks-neo-desktop`，使用 Tauri v2 + React + TypeScript。
+跨平台 GUI 已迁出为独立仓库 `ebook-neo-desktop`，使用 Tauri v2 + React + TypeScript。
 
 GUI 仍通过本仓库的 `manifests/files.jsonl` 浏览和搜索资料，并可在本仓库目录执行 `git pull --ff-only` 更新资源表；下载时由 GUI 自身调用只读 R2 remote，不再依赖本仓库的 Python 下载工具。
+
+协作者快速上手见：`docs/collaborator-quickstart.md`。
 
 本仓库继续保留命令行维护工具：
 
