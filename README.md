@@ -45,8 +45,8 @@
 ```text
 1. 协作者 git pull 最新 neo 索引仓库，或在 GUI 中点击“更新资源表”。
 2. 协作者配置只读 R2 凭据。
-3. 协作者通过 GUI 或 fetch 工具搜索、筛选并下载需要的资料。
-4. 下载工具按 sha256 校验本地文件。
+3. 协作者通过独立 GUI 或 fetch 工具搜索、筛选并下载需要的资料。
+4. 下载流程按 sha256 校验本地文件。
 ```
 
 ## 当前阶段
@@ -66,6 +66,13 @@
 
 ## 桌面客户端
 
-跨平台 GUI MVP 位于 `apps/ebook-neo-desktop`，使用 Tauri v2 + React + TypeScript。
+跨平台 GUI 已迁出为独立仓库 `TYUT-ebooks-neo-desktop`，使用 Tauri v2 + React + TypeScript。
 
-它目前负责读取 `manifests/files.jsonl`、浏览和搜索资料、勾选文件，并通过只读 R2 remote 调用 `tools/fetch_objects.py` 下载选中的资料。运行和配置说明见 `apps/ebook-neo-desktop/README.md`。
+GUI 仍通过本仓库的 `manifests/files.jsonl` 浏览和搜索资料，并可在本仓库目录执行 `git pull --ff-only` 更新资源表；下载时由 GUI 自身调用只读 R2 remote，不再依赖本仓库的 Python 下载工具。
+
+本仓库继续保留命令行维护工具：
+
+- `tools/scan_manifest.py`：从原资料仓库当前快照生成 manifest。
+- `tools/upload_objects.py`：上传 R2 中缺失的新对象。
+- `tools/fetch_objects.py`：命令行下载入口，适合不使用 GUI 的协作者或维护者。
+- `tools/verify_manifest.py`：校验本地下载结果。

@@ -193,7 +193,7 @@ python tools\fetch_objects.py `
   --rclone 'E:\Workplace\SW-Tools\rclone-v1.74.3-windows-amd64\rclone.exe'
 ```
 
-`--jobs` 控制同时下载的对象数量。默认 `--jobs 1` 保持串行；GUI 默认传入 `--jobs 4`，适合一般宽带和小批量选择。如果遇到网络不稳定、R2 请求过多或本机磁盘压力较大，可以调低。
+`--jobs` 控制同时下载的对象数量。默认 `--jobs 1` 保持串行；命令行批量下载时可以使用 `--jobs 4` 这类较小并发值。如果遇到网络不稳定、R2 请求过多或本机磁盘压力较大，可以调低。
 
 2026-06-12 的只读下载 pilot 结果：
 
