@@ -16,6 +16,7 @@ rclone.conf
 /objects/
 /neoproject/
 /.agent/
+docs/superpowers/
 
 # Do not commit resource binaries to this index repository
 *.pdf
